@@ -4,72 +4,97 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**ToepScoreTracker** — An Android app for tracking scores in the Dutch card game Toepen. Players accumulate penalty points; the last player standing wins. The app supports two independent profiles ("Work" and "KVW"), each with its own SQLite database.
+**Toepen score tracker.** Tracks scores in the Dutch card game Toepen: players collect penalty points, and the last player standing wins. The repo has three parts:
 
-The Android project lives under `ToepScoreTracker/`.
+| Part | Path | Status |
+|---|---|---|
+| **PWA** (Preact + TypeScript) | `pwa/` | Active product. New features go here. |
+| **API** (plain PHP 8.4 + MySQL 8.4) | `api/` | Active. Backend for the PWA: accounts, shared groups, games, seasons. |
+| **Android app** (Kotlin, Room) | `ToepScoreTracker/` | Abandoned. Don't change it unless explicitly asked. |
+
+Design specs and implementation plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/`. Deployment (netcup/Plesk, manual upload) is described in Dutch in `DEPLOY.md`.
+
+**All UI text is in Dutch.**
 
 ## Build & Test Commands
 
-All commands run from `ToepScoreTracker/`:
+### PWA (run from `pwa/`)
 
 ```bash
-./gradlew assembleDebug          # Build debug APK
-./gradlew assembleRelease        # Build release APK
-./gradlew test                   # Run unit tests
-./gradlew connectedAndroidTest   # Run instrumented tests (requires device/emulator)
-./gradlew testDebugUnitTest      # Run a specific variant's unit tests
-./gradlew clean                  # Clean build outputs
+npm run dev       # Vite dev server
+npm run build     # tsc -b && vite build
+npm test          # Vitest unit tests (pwa/tests/unit)
+npm run e2e       # Playwright e2e (WebKit / iPhone 14), builds and previews on :4173
 ```
 
-To run a single test class:
+### API (Docker, run from repo root)
+
 ```bash
+docker compose up -d                                                   # API on http://localhost:8080/api/
+docker compose exec -T php composer install --working-dir=api          # install PHPUnit
+docker compose exec -T php api/vendor/bin/phpunit -c api/phpunit.xml   # all tests
+docker compose exec -T php api/vendor/bin/phpunit -c api/phpunit.xml --filter SeasonsTest
+```
+
+If `docker` isn't found in Git Bash, add Docker Desktop's `resources/bin` folder to `PATH`.
+
+### Deploy package
+
+```bash
+node scripts/make-upload.mjs   # builds upload/ (PWA files + api/), see DEPLOY.md
+```
+
+### Android (run from `ToepScoreTracker/`)
+
+```bash
+./gradlew assembleDebug / assembleRelease / test / connectedAndroidTest
 ./gradlew testDebugUnitTest --tests "com.example.toepscoretracker.GameViewModelTest"
 ```
 
-## Architecture
+## PWA architecture (`pwa/src/`)
 
-**MVVM + Repository pattern** with Jetpack Compose for theming and Room for persistence.
+- **`game/engine.ts`** contains the game rules, ported from Android's `GameViewModel`. Round points start at 1. Klop adds 1. A penalty gives the round's points; a fold gives round points − 1. Boer means −1 score and +1 boer count. Each action pushes an undo snapshot, and the player reaching the max penalty is eliminated. The in-progress game is persisted after every action. `toUpload()` builds the API payload.
+- **`game/tally.ts`** handles the tally-mark display. The "P" is the last mark, one point below the limit.
+- **`storage/`** uses Dexie (IndexedDB) to cache groups, players and games. `sync/` holds the outbox for offline uploads, group refresh (`GET /groups` with ETag), sync requests and triggers.
+- **`stats/stats.ts`** computes the Ranglijst on the phone from cached games. **`stats/seasons.ts`** assigns games to seasons and computes season titles.
+- **`screens/`** contains one component per screen; `router.ts` does hash-based routing. Admin screens live in `screens/admin/`.
+- **Groups** start local-only. A sync request, once the admin approves it, turns a group into a server group or merges it into one. Only accounts created by the admin can log in (invite/reset links, no self-registration).
 
-### Layers
+## API architecture (`api/`)
 
-```
-Activities (UI) → ViewModels (StateFlow/SharedFlow) → GameRepository → Room DAOs → AppDatabase
-```
+- `index.php` → `src/App.php` (route table: method, pattern, handler, auth level `none`/`user`/`admin`) → `src/Handlers/*` → `src/Repo/*` (PDO).
+- `src/Validate.php` validates uploaded games. Error messages are Dutch, returned as HTTP 422.
+- `Groups::toApi` builds the `GET /groups` body. Its ETag covers the whole body, so anything added there (such as seasons) invalidates client caches.
+- **Migrations** (`api/migrations/NNN_*.sql`) are run **by hand in phpMyAdmin before uploading code**. Add a bullet for every new migration to DEPLOY.md.
 
-- **Activities** observe `StateFlow<UiState>` via `lifecycleScope.repeatOnLifecycle()`.
-- **GameViewModel** is the most complex: it manages game state with a history stack for undo, emits one-time `GameEvent` via `SharedFlow`, and coordinates auto-save to the database when the game ends.
-- **GameRepository** is the single data access point, injected into ViewModels via Factory classes (`GameViewModelFactory`, `RepositoryViewModelFactory`, etc.).
-- **AppDatabase** maintains two singleton instances (`WORK_INSTANCE`, `KVW_INSTANCE`) — the profile string selects which database is used.
+## Per-player game stats (Anita, folds, boers)
 
-### Navigation flow
+These all follow the same path: engine state → `toUpload` → `Validate.php` → `game_players` column → `GET /groups` → `stats.ts` → UI.
 
-```
-MainActivity → PlayerSetupActivity → GameActivity → (back to MainActivity)
-                                                  ↘ ResultsActivity / LeaderboardActivity
-```
+- **Boer:** `boer_count`.
+- **Anita** (migration 004, `is_anita`): the first player knocked out in a game. It's part of the undo snapshot. At most one player per game has it, and that player's `final_score` must equal the max. The in-game message is "<naam> heeft verloren en is de Anita!". Results show an "Anita" tag, and the Ranglijst counts "Anita's".
+- **Fold count** (migration 005, `fold_count`): every "Pas" press counts, even in a 1-point round where the fold adds 0 points. It's shown as "Gepast".
+- **Backward compatibility rule:** new upload fields are optional and default to 0/false. Missing values count as 0 everywhere: resumed pre-update games, queued outbox games, pending sync requests and IndexedDB caches. Old games are never backfilled.
 
-`MainActivity` handles profile selection and player count. `PlayerSetupActivity` collects player names and max penalty points. `GameActivity` runs the live game. `ResultsActivity` and `LeaderboardActivity` are read-only views into the database.
+## Seasons (migration 006)
 
-### Key data models
+- **Storage:** the server stores only season **start dates** per group (table `seasons`). The phone computes everything else. Season 1 is implicit: it covers all history before the first row, and its custom name is `game_groups.first_season_name`. A season ends when the next one starts, and the last one is still running.
+- **Membership:** a game belongs to season k when `starts_at(k) ≤ started_at < starts_at(k+1)`. Compare instants, never local date strings. Server times are UTC.
+- **Numbering** is positional. A season without a name displays as "Seizoen <n>", and deleting a season renumbers the later ones. Local (unapproved) groups have no seasons, so all their games are in season 1.
+- **Admin endpoints:** `POST /admin/groups/{id}/seasons`, `PATCH /admin/groups/{id}/first-season`, `PATCH|DELETE /admin/seasons/{id}`. A start date can't be in the future and must stay between its neighbouring seasons. On a group merge, the target keeps its seasons.
+- **Titles** (computed, never stored, so they always agree with the Ranglijst):
+  - **Kampioen:** most wins. A tie goes to the higher win percentage; if still tied, the players share the title.
+  - **Anita, Boer, Paskoning:** most Anita's, boers or folds. Ties share the title, and a title with a maximum of 0 is hidden.
+- **UI:**
+  - **Group page** (`GroupHome.tsx` + `SeasonTitles.tsx`): a gold Kampioen banner with confetti (none while the season is running, none with `prefers-reduced-motion`), plus Anita/Boer/Paskoning rows and a link to "Vorige seizoenen" (`PastSeasons.tsx`).
+  - **Ranglijst:** a season picker, a short fixed table whose third column is chosen with stat buttons, and tap-to-unfold rows for the other stats. It must never need horizontal scrolling.
+  - **Admin:** a "Seizoenen" dialog in `AdminGroups.tsx`.
 
-**`Game` entity** (Room): `playerNames: List<String>` (persisted via `Converters.kt` as comma-separated string), `winnerName`, `maxPenaltyPoints`, `duration` (ms), `timestamp`.
+## Android app (legacy, `ToepScoreTracker/`)
 
-**`GameUiState`**: `scores: Map<String, Int>`, `currentRoundPoints`, `isGameOver`, `winner`, `durationAtEnd`.
-
-**`GameEvent`** (sealed class): `GameSaved`, `UndoEmpty`, `PlayerEliminated` — one-time UI notifications emitted via `SharedFlow`.
-
-### Multi-profile databases
-
-`AppDatabase.getDatabase(context, profile)` returns the instance for the given profile. Each profile has its own `.db` file. SharedPreferences (`ToepenSettings`, `ToepenSettings_<profile>`) persist the last-used profile and max penalty points per profile.
-
-### Room migration
-
-`MIGRATION_2_3` normalizes player name separators from `", "` to `","` to match the TypeConverter format.
-
-## Dependencies (version catalog: `gradle/libs.versions.toml`)
-
-- **Room** (alpha) with KSP for annotation processing
-- **Kotlin Coroutines** 1.7.3
-- **Jetpack Compose** BOM 2024.04.01 + Material 3
-- **ViewModel + LiveData**
-- Min SDK 24 / Target SDK 35 / Java 11 / Kotlin 2.1.0
+- **Architecture:** MVVM + Repository with Room: Activities → ViewModels (StateFlow/SharedFlow) → `GameRepository` → DAOs → `AppDatabase`.
+- **Profiles:** two independent profiles, "Work" and "KVW", each with its own SQLite database (`AppDatabase.getDatabase(context, profile)`).
+- **Server upload:** the Settings screen can upload a profile to the server **once** (there is no ongoing sync). It also backs up and restores the databases to Downloads.
+- **Navigation:** `MainActivity` → `PlayerSetupActivity` → `GameActivity` → `ResultsActivity` / `LeaderboardActivity` / `SettingsActivity`.
+- **Migrations:** `MIGRATION_2_3` normalizes player-name separators from `", "` to `","`.
+- **Stack:** Room (alpha, KSP), Coroutines 1.7.3, Compose BOM 2024.04.01 + Material 3. Min SDK 24, target/compile SDK 36, Java 11, Kotlin 2.1.0.
