@@ -293,4 +293,15 @@ final class SyncApproveTest extends TestCase
         $this->assertSame('group_not_found', $r->body['error']);
         $this->assertSame(422, $this->call('POST', "/admin/sync-requests/$id/approve", ['mode' => 'bogus'], $admin['token'])->status);
     }
+
+    public function test_approve_keeps_event_log(): void
+    {
+        $events = [['r' => 1, 't' => 'klop', 's' => 1, 'ms' => 900]];
+        $g = $this->game(self::U1, 'Tim', 'Rav');
+        $g['events'] = $events;
+        [, $admin, $id] = $this->setupRequest([$g]);
+        $this->assertSame(200, $this->call('POST', "/admin/sync-requests/$id/approve", ['mode' => 'new'], $admin['token'])->status);
+        $stored = $this->pdo()->query("SELECT events FROM games WHERE id = '" . self::U1 . "'")->fetchColumn();
+        $this->assertEquals($events, json_decode((string)$stored, true)); // MySQL JSON reorders keys
+    }
 }

@@ -306,4 +306,15 @@ final class AdminTest extends TestCase
         $this->assertStringNotContainsString($tim['token'], $json);
         $this->assertSame(403, $this->call('GET', '/admin/export', null, $tim['token'])->status);
     }
+
+    public function test_export_includes_decoded_events(): void
+    {
+        $a = $this->admin();
+        $tim = $this->makeUser('tim');
+        $gid = Groups::create($this->pdo(), 'Vrienden', $tim['id'], 15);
+        $events = [['r' => 1, 't' => 'fold', 's' => 0, 'ms' => 300, 'p' => 0]];
+        $this->addGame($gid, $tim['id'], $this->game(self::G1, 'Tim', 'Rav') + ['events' => $events]);
+        $r = $this->call('GET', '/admin/export', null, $a['token']);
+        $this->assertEquals($events, $r->body['games'][0]['events']); // MySQL JSON reorders keys
+    }
 }

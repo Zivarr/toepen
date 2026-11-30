@@ -337,4 +337,77 @@ final class GamesTest extends TestCase
         $this->assertSame(404, $r->status);
         $this->assertSame('game_not_found', $r->body['error']);
     }
+
+    private function storedEvents(string $id): ?array
+    {
+        $st = $this->pdo()->prepare('SELECT events FROM games WHERE id = ?');
+        $st->execute([$id]);
+        $v = $st->fetchColumn();
+        return $v === null ? null : json_decode((string)$v, true);
+    }
+
+    private const EVENTS = [
+        ['r' => 1, 't' => 'klop', 's' => 0, 'ms' => 1200],
+        ['r' => 1, 't' => 'penalty', 's' => 1, 'ms' => 5000, 'p' => 2],
+    ];
+
+    public function test_events_are_stored(): void
+    {
+        [$tim, $g] = $this->setup2();
+        $r = $this->call('POST', '/games', $this->upload($g, ['events' => self::EVENTS]), $tim['token']);
+        $this->assertSame(201, $r->status);
+        $this->assertEquals(self::EVENTS, $this->storedEvents(self::UUID));
+    }
+
+    public function test_missing_events_store_null(): void
+    {
+        [$tim, $g] = $this->setup2();
+        $this->assertSame(201, $this->call('POST', '/games', $this->upload($g), $tim['token'])->status);
+        $this->assertNull($this->storedEvents(self::UUID));
+    }
+
+    public static function invalidEventsProvider(): array
+    {
+        $e = fn(array $over) => [array_merge(['r' => 1, 't' => 'klop', 's' => 0, 'ms' => 0], $over)];
+        return [
+            'seat out of range' => [$e(['s' => 2])],
+            'unknown type' => [$e(['t' => 'pas'])],
+            'round zero' => [$e(['r' => 0])],
+            'negative ms' => [$e(['ms' => -1])],
+            'p not int' => [$e(['p' => '2'])],
+            'not a list' => [['a' => 1]],
+            'entry not array' => [['klop']],
+            'too many' => [array_fill(0, 5001, ['r' => 1, 't' => 'klop', 's' => 0, 'ms' => 0])],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidEventsProvider')]
+    public function test_invalid_events_are_dropped_but_game_saved(array $events): void
+    {
+        $prev = ini_set('error_log', '/dev/null');
+        try {
+            [$tim, $g] = $this->setup2();
+            $r = $this->call('POST', '/games', $this->upload($g, ['events' => $events]), $tim['token']);
+            $this->assertSame(201, $r->status);
+            $this->assertNull($this->storedEvents(self::UUID));
+        } finally {
+            ini_set('error_log', (string)$prev);
+        }
+    }
+
+    public function test_unknown_keys_in_events_are_dropped(): void
+    {
+        [$tim, $g] = $this->setup2();
+        $events = [['r' => 1, 't' => 'boer', 's' => 1, 'ms' => 10, 'x' => 1]];
+        $this->assertSame(201, $this->call('POST', '/games', $this->upload($g, ['events' => $events]), $tim['token'])->status);
+        $this->assertEquals([['r' => 1, 't' => 'boer', 's' => 1, 'ms' => 10]], $this->storedEvents(self::UUID));
+    }
+
+    public function test_groups_response_has_no_events(): void
+    {
+        [$tim, $g] = $this->setup2();
+        $this->call('POST', '/games', $this->upload($g, ['events' => self::EVENTS]), $tim['token']);
+        $game = $this->call('GET', '/groups', null, $tim['token'])->body['groups'][0]['games'][0];
+        $this->assertArrayNotHasKey('events', $game);
+    }
 }
