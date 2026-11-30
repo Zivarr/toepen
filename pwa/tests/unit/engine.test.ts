@@ -326,3 +326,10 @@ describe('event log', () => {
     expect('events' in toUpload(s, 'x', 1)).toBe(false)
   })
 })
+
+describe('event log clock', () => {
+  it('clock moved back before the game start gives ms 0, never negative', () => {
+    const s = apply(mk(), { type: 'klop', name: 'Alice' }, T0 - 5000).state
+    expect(s.log).toEqual([{ r: 1, t: 'klop', s: 0, ms: 0 }])
+  })
+})

@@ -82,7 +82,7 @@ function currentAnita(s: GameState): string | null {
 
 function logged(s: GameState, e: Pick<LogEntry, 't' | 'p'>, name: string, now: number): LogEntry[] | undefined {
   if (!s.log) return undefined
-  const entry: LogEntry = { r: s.round ?? 1, t: e.t, s: s.players.indexOf(name), ms: now - s.startedAt }
+  const entry: LogEntry = { r: s.round ?? 1, t: e.t, s: s.players.indexOf(name), ms: Math.max(0, now - s.startedAt) } // a clock moved back must not make the server drop the whole log
   if (e.p !== undefined) entry.p = e.p
   return [...s.log, entry]
 }
