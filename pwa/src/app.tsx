@@ -56,6 +56,14 @@ export function App() {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW({
+    onRegisteredSW(_url, registration) {
+      if (!registration) return
+      // An installed PWA resumed from the background doesn't navigate, so the browser
+      // doesn't look for a new version: check on every return to the foreground.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void registration.update().catch(() => {})
+      })
+    },
     onNeedReload() {
       if (routeRef.current === 'game') reloadPending.current = true
       else window.location.reload()
@@ -64,6 +72,12 @@ export function App() {
   useEffect(() => {
     if (reloadPending.current && route.name !== 'game') window.location.reload()
   }, [route.name])
+  // Install a new version as soon as it is found instead of waiting for a tap on a banner:
+  // a stale app uploads games without newer fields (e.g. the Anita). Never mid-game; a
+  // version found during a game is installed as soon as the game screen is left.
+  useEffect(() => {
+    if (needRefresh && route.name !== 'game') void updateServiceWorker(true)
+  }, [needRefresh, route.name])
   const [authed, setAuthed] = useState<boolean | null>(null)
   const [user, setUserState] = useState<User | null>(null)
   const [pending, setPending] = useState(0)
@@ -138,11 +152,6 @@ export function App() {
           Instellingen
         </a>
       </header>
-      {needRefresh && route.name !== 'game' && (
-        <button type="button" class="update-banner" onClick={() => void updateServiceWorker(true)}>
-          Nieuwe versie beschikbaar – vernieuwen
-        </button>
-      )}
       {hasGame && route.name !== 'game' && (
         <a class="resume-banner" href="#/game">
           Ga verder met spel
