@@ -24,12 +24,12 @@ describe('engine', () => {
     expect(run(mk(), pen('Alice')).s.scores.Alice).toBe(1)
   })
   it('klop raises round points', () => {
-    const { s } = run(mk(), { type: 'klop' }, { type: 'klop' }, pen('Alice'))
+    const { s } = run(mk(), { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, pen('Alice'))
     expect(s.roundPoints).toBe(3)
     expect(s.scores.Alice).toBe(3)
   })
   it('nextRound resets round points to 1 and clears undo', () => {
-    const { s, events } = run(mk(), { type: 'klop' }, pen('Alice'), { type: 'nextRound' }, { type: 'undo' })
+    const { s, events } = run(mk(), { type: 'klop', name: 'Alice' }, pen('Alice'), { type: 'nextRound' }, { type: 'undo' })
     expect(s.roundPoints).toBe(1)
     expect(s.history).toEqual([])
     expect(s.scores.Alice).toBe(2)
@@ -42,7 +42,7 @@ describe('engine', () => {
     expect(r.events).toEqual([])
   })
   it('fold adds round points minus one', () => {
-    const { s } = run(mk(), { type: 'klop' }, { type: 'klop' }, { type: 'fold', name: 'Bob' })
+    const { s } = run(mk(), { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, { type: 'fold', name: 'Bob' })
     expect(s.scores.Bob).toBe(2)
   })
   it('fold in a 1-point round adds nothing', () => {
@@ -68,7 +68,7 @@ describe('engine', () => {
     expect(run(mk(), { type: 'undo' }).events).toEqual([{ type: 'undoEmpty' }])
   })
   it('penalty is capped at max and emits eliminated', () => {
-    const { s, events } = run(mk(), { type: 'klop' }, { type: 'klop' }, { type: 'klop' }, { type: 'klop' }, { type: 'klop' }, pen('Alice'))
+    const { s, events } = run(mk(), { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, { type: 'klop', name: 'Alice' }, pen('Alice'))
     expect(s.scores.Alice).toBe(5)
     expect(isEliminated(s, 'Alice')).toBe(true)
     expect(events).toEqual([{ type: 'eliminated', name: 'Alice', anita: true }])
@@ -86,7 +86,7 @@ describe('engine', () => {
     let s = mk(['A', 'B', 'C'], 3)
     s = run(s, pen('A'), pen('A'), pen('A')).s
     expect(s.isOver).toBe(false)
-    s = run(s, { type: 'klop' }, { type: 'klop' }, { type: 'klop' }, { type: 'fold', name: 'B' }).s
+    s = run(s, { type: 'klop', name: 'C' }, { type: 'klop', name: 'C' }, { type: 'klop', name: 'C' }, { type: 'fold', name: 'B' }).s
     expect(s.scores.B).toBe(3)
     expect(s.isOver).toBe(true)
     expect(s.winner).toBe('C')
@@ -178,7 +178,7 @@ describe('engine', () => {
   })
   it('fold counts per player', () => {
     const f = (name: string): Action => ({ type: 'fold', name })
-    const { s } = run(mk(), { type: 'klop' }, f('Alice'), f('Alice'), f('Bob'))
+    const { s } = run(mk(), { type: 'klop', name: 'Alice' }, f('Alice'), f('Alice'), f('Bob'))
     expect(s.folds).toEqual({ Alice: 2, Bob: 1, Charlie: 0 })
   })
   it('fold in a 1-point round still counts', () => {
@@ -208,9 +208,9 @@ describe('engine', () => {
     expect(u.id).toBe('123e4567-e89b-12d3-a456-426614174000')
     expect(u.group_id).toBe(7)
     expect(u.players).toEqual([
-      { name: 'Alice', final_score: 0, boer_count: 0, fold_count: 0, is_anita: false },
-      { name: 'Bob', final_score: 1, boer_count: 0, fold_count: 0, is_anita: false },
-      { name: 'Charlie', final_score: 0, boer_count: 1, fold_count: 0, is_anita: false },
+      { name: 'Alice', final_score: 0, boer_count: 0, fold_count: 0, klop_count: 0, is_anita: false },
+      { name: 'Bob', final_score: 1, boer_count: 0, fold_count: 0, klop_count: 0, is_anita: false },
+      { name: 'Charlie', final_score: 0, boer_count: 1, fold_count: 0, klop_count: 0, is_anita: false },
     ])
     expect(u.ended_early).toBe(true)
     expect(u.winner).toBeNull()
@@ -223,5 +223,64 @@ describe('engine', () => {
     const mm = String(Math.abs(off) % 60).padStart(2, '0')
     expect(u.started_at.endsWith(`${sign}${hh}:${mm}`)).toBe(true)
     expect(new Date(u.started_at).getTime()).toBe(T0)
+  })
+})
+
+describe('klop count', () => {
+  const k = (name: string): Action => ({ type: 'klop', name })
+  it('klop raises round points and counts per player', () => {
+    const { s } = run(mk(), k('Alice'), k('Alice'), k('Bob'))
+    expect(s.roundPoints).toBe(4)
+    expect(s.klops).toEqual({ Alice: 2, Bob: 1, Charlie: 0 })
+  })
+  it('undo of a klop restores round points and count', () => {
+    const { s } = run(mk(), k('Alice'), { type: 'undo' })
+    expect(s.roundPoints).toBe(1)
+    expect(s.klops.Alice).toBe(0)
+  })
+  it('undo of a penalty after a klop keeps the klop', () => {
+    const { s } = run(mk(), k('Alice'), pen('Bob'), { type: 'undo' })
+    expect(s.roundPoints).toBe(2)
+    expect(s.klops.Alice).toBe(1)
+    expect(s.scores.Bob).toBe(0)
+  })
+  it('klop by an eliminated or unknown player is ignored', () => {
+    const before = run(mk(), k('Alice'), k('Alice'), k('Alice'), k('Alice'), pen('Bob')).s
+    expect(isEliminated(before, 'Bob')).toBe(true)
+    const r1 = apply(before, k('Bob'), T0)
+    expect(r1.state).toBe(before)
+    expect(r1.events).toEqual([])
+    const r2 = apply(before, k('Zed'), T0)
+    expect(r2.state).toBe(before)
+    expect(before.roundPoints).toBe(5)
+  })
+  it('klop after game over is ignored', () => {
+    const over = run(mk(), { type: 'endEarly' }).s
+    expect(apply(over, k('Alice'), T0).state).toBe(over)
+  })
+  it('toUpload sends klop_count', () => {
+    const { s } = run(mk(), k('Bob'), { type: 'endEarly' })
+    expect(toUpload(s, 'x', 1).players.map((p) => p.klop_count)).toEqual([0, 1, 0])
+  })
+  it('klop on a pre-update state without klops counts from zero', () => {
+    const old = mk()
+    delete (old as unknown as { klops?: unknown }).klops
+    const { s } = run(old, k('Alice'))
+    expect(s.klops.Alice).toBe(1)
+    expect(toUpload(s, 'x', 1).players.map((p) => p.klop_count)).toEqual([1, 0, 0])
+    expect(run(s, { type: 'undo' }).s.klops?.Alice ?? 0).toBe(0)
+  })
+  it('undo of an old snapshot without roundPoints or klops keeps current round points', () => {
+    const base = mk()
+    const old: GameState = {
+      ...base,
+      roundPoints: 3,
+      scores: { Alice: 3, Bob: 0, Charlie: 0 },
+      history: [{ scores: base.scores, boer: base.boer, folds: base.folds, anita: null } as unknown as GameState['history'][number]],
+    }
+    const { s } = run(old, { type: 'undo' })
+    expect(s.roundPoints).toBe(3)
+    expect(s.scores.Alice).toBe(0)
+    expect(s.klops).toEqual({ Alice: 0, Bob: 0, Charlie: 0 })
   })
 })

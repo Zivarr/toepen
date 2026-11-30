@@ -14,6 +14,8 @@ export interface GamePlayer {
   final_score: number
   boer_count: number
   fold_count: number
+  /** Missing on games stored before klop counting. */
+  klop_count?: number
   is_anita: boolean
 }
 export interface Game {
