@@ -8,6 +8,7 @@ import { navigate } from '../router'
 import type { DeviceSettings, GroupKey } from '../types'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Dialog } from '../components/Dialog'
 import { toast } from '../components/Toast'
 import { GameSummary } from './GameSummary'
 import { formatDuration } from '../util/format'
@@ -21,6 +22,7 @@ export function Game() {
   const [now, setNow] = useState(Date.now())
   const [confirmPlayer, setConfirmPlayer] = useState<string | null>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
+  const [klopOpen, setKlopOpen] = useState(false)
   // Latest state + a promise chain so rapid taps are applied in order, never dropped.
   const latest = useRef<Current | null>(null)
   const queue = useRef<Promise<void>>(Promise.resolve())
@@ -113,7 +115,7 @@ export function Game() {
   return (
     <main class="screen game" data-route="game">
       <div class="game-top">
-        <Button variant="secondary" onClick={() => dispatch({ type: 'klop' })}>
+        <Button variant="secondary" onClick={() => setKlopOpen(true)}>
           Klop! (Punten: {state.roundPoints})
         </Button>
         <span class="timer" aria-label="Speelduur">
@@ -169,6 +171,31 @@ export function Game() {
             dispatch({ type: 'penalty', name: n })
           }}
         />
+      )}
+      {klopOpen && (
+        <Dialog title="Wie klopt?" onClose={() => setKlopOpen(false)}>
+          <div class="stack">
+            {state.players
+              .filter((name) => !isEliminated(state, name))
+              .map((name) => (
+                <Button
+                  key={name}
+                  variant="primary"
+                  onClick={() => {
+                    setKlopOpen(false)
+                    dispatch({ type: 'klop', name })
+                  }}
+                >
+                  {name}
+                </Button>
+              ))}
+          </div>
+          <div class="dialog-actions">
+            <Button variant="ghost" onClick={() => setKlopOpen(false)}>
+              Annuleren
+            </Button>
+          </div>
+        </Dialog>
       )}
       {confirmEnd && (
         <ConfirmDialog

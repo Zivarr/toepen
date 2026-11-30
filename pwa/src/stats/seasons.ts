@@ -18,6 +18,7 @@ export interface SeasonTitles {
   anita: Title | null
   boer: Title | null
   paskoning: Title | null
+  mattenklopper: Title | null
 }
 
 export type GroupPageView =
@@ -66,6 +67,7 @@ export function titles(games: Game[]): SeasonTitles {
     anita: top(stats, (p) => p.anita),
     boer: top(stats, (p) => p.boer),
     paskoning: top(stats, (p) => p.folds),
+    mattenklopper: top(stats, (p) => p.klops),
   }
 }
 

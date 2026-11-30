@@ -9,6 +9,7 @@ export interface PlayerStats {
   boer: number
   anita: number
   folds: number
+  klops: number
   avgDurationMs: number | null
   totalDurationMs: number
 }
@@ -25,7 +26,7 @@ const key = normalise
 const byName = (a: string, b: string) => a.localeCompare(b, 'nl')
 
 export function leaderboard(games: Game[]): PlayerStats[] {
-  interface Acc { name: string; wins: number; played: number; boer: number; anita: number; folds: number; total: number; sum: number; n: number }
+  interface Acc { name: string; wins: number; played: number; boer: number; anita: number; folds: number; klops: number; total: number; sum: number; n: number }
   const map = new Map<string, Acc>()
   for (const g of games) {
     const winner = g.winner === null ? null : key(g.winner)
@@ -33,13 +34,14 @@ export function leaderboard(games: Game[]): PlayerStats[] {
       const k = key(p.name)
       let a = map.get(k)
       if (!a) {
-        a = { name: p.name, wins: 0, played: 0, boer: 0, anita: 0, folds: 0, total: 0, sum: 0, n: 0 }
+        a = { name: p.name, wins: 0, played: 0, boer: 0, anita: 0, folds: 0, klops: 0, total: 0, sum: 0, n: 0 }
         map.set(k, a)
       }
       a.played++
       a.boer += p.boer_count
       a.anita += p.is_anita ? 1 : 0 // absent on games cached before the Anita
       a.folds += p.fold_count ?? 0 // absent on games cached before fold counting
+      a.klops += p.klop_count ?? 0 // absent on games cached before klop counting
       a.total += g.duration_ms
       if (winner === k) a.wins++
       if (!g.ended_early) {
@@ -57,6 +59,7 @@ export function leaderboard(games: Game[]): PlayerStats[] {
       boer: a.boer,
       anita: a.anita,
       folds: a.folds,
+      klops: a.klops,
       avgDurationMs: a.n ? Math.round(a.sum / a.n) : null,
       totalDurationMs: a.total,
     }))
@@ -89,7 +92,7 @@ export function playerOrder(names: string[], games: Game[]): string[] {
   return [...names].sort((a, b) => n(b) - n(a) || byName(a, b))
 }
 
-export type RankStat = 'wins' | 'winRate' | 'boer' | 'anita' | 'folds' | 'duration'
+export type RankStat = 'wins' | 'winRate' | 'boer' | 'anita' | 'folds' | 'klops' | 'duration'
 
 const statValue = (p: PlayerStats, stat: RankStat): number | null =>
   stat === 'duration' ? p.avgDurationMs : stat === 'winRate' ? p.winRate : p[stat]

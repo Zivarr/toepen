@@ -19,6 +19,7 @@ const STATS: { stat: RankStat; label: string }[] = [
   { stat: 'boer', label: 'Boeren' },
   { stat: 'anita', label: "Anita's" },
   { stat: 'folds', label: 'Gepast' },
+  { stat: 'klops', label: 'Geklopt' },
   { stat: 'duration', label: 'Duur' },
 ]
 
@@ -71,6 +72,8 @@ export function Leaderboard({ groupKey }: { groupKey: string }) {
         return String(r.anita)
       case 'folds':
         return String(r.folds)
+      case 'klops':
+        return String(r.klops)
       case 'duration':
         return dur(r.avgDurationMs)
     }
@@ -145,6 +148,7 @@ export function Leaderboard({ groupKey }: { groupKey: string }) {
                         <span>Boeren: {r.boer}</span>
                         <span>Anita's: {r.anita}</span>
                         <span>Gepast: {r.folds}</span>
+                        <span>Geklopt: {r.klops}</span>
                         <span>Gem. duur: {dur(r.avgDurationMs)}</span>
                       </div>
                     </td>

@@ -4,13 +4,13 @@ import type { Season } from '../../src/stats/seasons'
 import type { Game } from '../../src/types'
 
 let n = 0
-type P = [string, { boer?: number; anita?: boolean; folds?: number }?]
+type P = [string, { boer?: number; anita?: boolean; folds?: number; klops?: number }?]
 function game(winner: string | null, players: P[], at = '2026-11-18T20:00:00+01:00'): Game {
   return {
     id: `g${n++}`, group_id: 1, recorded_by: 'x', started_at: at,
     duration_ms: 1000, max_penalty_points: 10, ended_early: winner === null, winner,
     players: players.map(([name, o]) => ({
-      name, final_score: 0, boer_count: o?.boer ?? 0, fold_count: o?.folds ?? 0, is_anita: o?.anita ?? false,
+      name, final_score: 0, boer_count: o?.boer ?? 0, fold_count: o?.folds ?? 0, klop_count: o?.klops ?? 0, is_anita: o?.anita ?? false,
     })),
   }
 }
@@ -81,19 +81,21 @@ describe('titles', () => {
     expect(titles([game(null, [['A'], ['B']])]).kampioen).toBeNull()
     expect(titles([]).kampioen).toBeNull()
   })
-  it('anita, boer, paskoning are most counts and shared on ties', () => {
+  it('anita, boer, paskoning, mattenklopper are most counts and shared on ties', () => {
     const t = titles([
-      game('A', [['A', { anita: true, boer: 1, folds: 2 }], ['B', { boer: 3, folds: 2 }], ['C', { anita: true }]]),
+      game('A', [['A', { anita: true, boer: 1, folds: 2, klops: 3 }], ['B', { boer: 3, folds: 2, klops: 1 }], ['C', { anita: true }]]),
     ])
     expect(t.anita).toEqual({ names: ['A', 'C'], count: 1 })
     expect(t.boer).toEqual({ names: ['B'], count: 3 })
     expect(t.paskoning).toEqual({ names: ['A', 'B'], count: 2 })
+    expect(t.mattenklopper).toEqual({ names: ['A'], count: 3 })
   })
   it('zero counts give an empty title', () => {
     const t = titles([game('A', [['A'], ['B']])])
     expect(t.anita).toBeNull()
     expect(t.boer).toBeNull()
     expect(t.paskoning).toBeNull()
+    expect(t.mattenklopper).toBeNull()
   })
 })
 
