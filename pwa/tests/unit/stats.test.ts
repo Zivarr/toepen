@@ -72,11 +72,34 @@ describe('leaderboard folds', () => {
   })
 })
 
+describe('leaderboard klops', () => {
+  const withKlops = (g: Game, klops: Record<string, number>): Game => ({
+    ...g, players: g.players.map((p) => ({ ...p, klop_count: klops[p.name] ?? 0 })),
+  })
+  it('klops are summed per player', () => {
+    const lb = leaderboard([
+      withKlops(game('Ravi', [['Ravi', 3, 0], ['Kees', 10, 0]], MIN), { Ravi: 2 }),
+      withKlops(game('Kees', [['Ravi', 10, 0], ['Kees', 4, 0]], MIN), { Ravi: 1 }),
+    ])
+    expect(lb.find((p) => p.name === 'Ravi')!.klops).toBe(3)
+    expect(lb.find((p) => p.name === 'Kees')!.klops).toBe(0)
+  })
+  it('missing klop_count counts as zero', () => {
+    const old = game('Ravi', [['Ravi', 3, 0], ['Kees', 10, 0]], MIN)
+    expect(old.players[0].klop_count).toBeUndefined()
+    expect(leaderboard([old]).map((p) => p.klops)).toEqual([0, 0])
+  })
+  it('rankRows can rank by klops', () => {
+    const lb = leaderboard([withKlops(game('Ravi', [['Ravi', 3, 0], ['Kees', 10, 0]], MIN), { Kees: 4 })])
+    expect(rankRows(lb, 'klops').map((p) => p.name)).toEqual(['Kees', 'Ravi'])
+  })
+})
+
 describe('leaderboard', () => {
   const lb = leaderboard(games)
   it('counts wins, played, boer, winRate (case-insensitive names)', () => {
     expect(lb.find((p) => p.name === 'Ravi')).toEqual({
-      name: 'Ravi', wins: 2, played: 4, winRate: 0.5, boer: 1, anita: 0, folds: 0, avgDurationMs: 20 * MIN, totalDurationMs: 61 * MIN,
+      name: 'Ravi', wins: 2, played: 4, winRate: 0.5, boer: 1, anita: 0, folds: 0, klops: 0, avgDurationMs: 20 * MIN, totalDurationMs: 61 * MIN,
     })
     const kees = lb.find((p) => p.name === 'Kees')!
     expect(kees).toMatchObject({ wins: 1, played: 4, boer: 3, winRate: 0.25 })
@@ -147,7 +170,7 @@ describe('playerOrder', () => {
 
 describe('rankRows', () => {
   const row = (name: string, o: Partial<PlayerStats> = {}): PlayerStats => ({
-    name, wins: 0, played: 0, winRate: 0, boer: 0, anita: 0, folds: 0, avgDurationMs: null, totalDurationMs: 0, ...o,
+    name, wins: 0, played: 0, winRate: 0, boer: 0, anita: 0, folds: 0, klops: 0, avgDurationMs: null, totalDurationMs: 0, ...o,
   })
 
   it('sorts by the chosen stat desc then wins then name', () => {

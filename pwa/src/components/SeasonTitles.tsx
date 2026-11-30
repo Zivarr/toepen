@@ -59,6 +59,7 @@ export function SeasonTitles({ season, titles, state, confetti, dates }: Props) 
     ['💀 Anita', titles.anita],
     ['🃏 Boer', titles.boer],
     ['👑 Paskoning', titles.paskoning],
+    ['🧹 Mattenklopper', titles.mattenklopper],
   ]
   return (
     <section class="season-titles">
