@@ -1,4 +1,4 @@
-import type { GameUpload } from '../types'
+import type { GameUpload, LogEntry } from '../types'
 
 // roundPoints and klops are missing on snapshots saved before klop counting; undo then keeps the current values.
 type Snapshot = {
@@ -8,6 +8,8 @@ type Snapshot = {
   klops: Record<string, number>
   anita: string | null
   roundPoints: number
+  /** Missing on snapshots saved before the event log. */
+  log?: LogEntry[]
 }
 
 export interface GameState {
@@ -26,6 +28,10 @@ export interface GameState {
   winner: string | null
   anita: string | null
   durationMs: number
+  /** Event log; missing on games started before it existed, which then never get one. */
+  log?: LogEntry[]
+  /** 1-based round number for the log; missing together with log. */
+  round?: number
 }
 
 export type Action =
@@ -56,6 +62,8 @@ export function newGame(players: string[], maxPenaltyPoints: number, now: number
     winner: null,
     anita: null,
     durationMs: 0,
+    log: [],
+    round: 1,
   }
 }
 
@@ -72,6 +80,13 @@ function currentAnita(s: GameState): string | null {
   return out.length === 0 ? null : out.length === 1 ? out[0] : ''
 }
 
+function logged(s: GameState, e: Pick<LogEntry, 't' | 'p'>, name: string, now: number): LogEntry[] | undefined {
+  if (!s.log) return undefined
+  const entry: LogEntry = { r: s.round ?? 1, t: e.t, s: s.players.indexOf(name), ms: Math.max(0, now - s.startedAt) } // a clock moved back must not make the server drop the whole log
+  if (e.p !== undefined) entry.p = e.p
+  return [...s.log, entry]
+}
+
 export function apply(s: GameState, a: Action, now: number): { state: GameState; events: GameEvent[] } {
   const ignore = { state: s, events: [] as GameEvent[] }
   if (s.isOver) return ignore
@@ -81,11 +96,12 @@ export function apply(s: GameState, a: Action, now: number): { state: GameState;
       if (!Object.hasOwn(s.scores, a.name) || isEliminated(s, a.name)) return ignore
       const klops = { ...(s.klops ?? {}) }
       klops[a.name] = (klops[a.name] ?? 0) + 1
-      const snap: Snapshot = { scores: s.scores, boer: s.boer, folds: s.folds ?? {}, klops: s.klops ?? {}, anita: currentAnita(s), roundPoints: s.roundPoints }
-      return { state: { ...s, roundPoints: s.roundPoints + 1, klops, history: [...s.history, snap] }, events: [] }
+      const snap: Snapshot = { scores: s.scores, boer: s.boer, folds: s.folds ?? {}, klops: s.klops ?? {}, anita: currentAnita(s), roundPoints: s.roundPoints, log: s.log }
+      const log = logged(s, { t: 'klop' }, a.name, now)
+      return { state: { ...s, roundPoints: s.roundPoints + 1, klops, log, history: [...s.history, snap] }, events: [] }
     }
     case 'nextRound':
-      return { state: { ...s, roundPoints: 1, history: [] }, events: [] }
+      return { state: { ...s, roundPoints: 1, history: [], ...(s.round !== undefined ? { round: s.round + 1 } : {}) }, events: [] }
     case 'undo': {
       if (s.history.length === 0) return { state: s, events: [{ type: 'undoEmpty' }] }
       const prev = s.history[s.history.length - 1]
@@ -125,7 +141,8 @@ export function apply(s: GameState, a: Action, now: number): { state: GameState;
         boer,
         folds,
         anita: firstOut ? a.name : anita,
-        history: [...s.history, { scores: s.scores, boer: s.boer, folds: prevFolds, klops: s.klops ?? {}, anita, roundPoints: s.roundPoints }],
+        log: logged(s, { t: a.type, p: a.type === 'boer' ? undefined : score - cur }, a.name, now),
+        history: [...s.history, { scores: s.scores, boer: s.boer, folds: prevFolds, klops: s.klops ?? {}, anita, roundPoints: s.roundPoints, log: s.log }],
       }
       const events: GameEvent[] = []
       if (knockedOut) events.push({ type: 'eliminated', name: a.name, anita: firstOut })
@@ -170,5 +187,6 @@ export function toUpload(s: GameState, id: string, groupId: number): GameUpload 
       klop_count: s.klops?.[name] ?? 0,
       is_anita: s.anita === name,
     })),
+    ...(s.log ? { events: s.log } : {}),
   }
 }

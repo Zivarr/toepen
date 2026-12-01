@@ -284,3 +284,52 @@ describe('klop count', () => {
     expect(s.klops).toEqual({ Alice: 0, Bob: 0, Charlie: 0 })
   })
 })
+
+describe('event log', () => {
+  const k = (name: string): Action => ({ type: 'klop', name })
+  it('logs actions with round, seat and time', () => {
+    const { s } = run(mk(), k('Bob'), pen('Alice'), { type: 'nextRound' }, { type: 'fold', name: 'Charlie' }, { type: 'boer', name: 'Alice' })
+    expect(s.log).toEqual([
+      { r: 1, t: 'klop', s: 1, ms: 60000 },
+      { r: 1, t: 'penalty', s: 0, ms: 60000, p: 2 },
+      { r: 2, t: 'fold', s: 2, ms: 60000, p: 0 },
+      { r: 2, t: 'boer', s: 0, ms: 60000 },
+    ])
+  })
+  it('p is the capped score change', () => {
+    const { s } = run(mk(), pen('Alice'), pen('Alice'), pen('Alice'), pen('Alice'), k('Bob'), k('Bob'), pen('Alice'))
+    expect(s.scores.Alice).toBe(5)
+    expect(s.log!.at(-1)).toEqual({ r: 1, t: 'penalty', s: 0, ms: 60000, p: 1 })
+  })
+  it('undo removes the last entry', () => {
+    const { s } = run(mk(), k('Alice'), pen('Bob'), { type: 'undo' })
+    expect(s.log).toEqual([{ r: 1, t: 'klop', s: 0, ms: 60000 }])
+  })
+  it('ignored actions add nothing', () => {
+    const out = run(mk(), k('Alice'), k('Alice'), k('Alice'), k('Alice'), pen('Bob')).s
+    const before = out.log
+    expect(run(out, pen('Zed'), pen('Bob'), k('Bob'), { type: 'fold', name: 'Bob' }).s.log).toBe(before)
+    const over = run(mk(), pen('Alice'), { type: 'endEarly' }).s
+    expect(run(over, pen('Bob'), k('Alice')).s.log).toEqual([{ r: 1, t: 'penalty', s: 0, ms: 60000, p: 1 }])
+  })
+  it('toUpload sends events', () => {
+    const { s } = run(mk(), k('Alice'), pen('Bob'))
+    expect(toUpload(s, 'x', 1).events).toEqual(s.log)
+    expect(toUpload(mk(), 'x', 1).events).toEqual([])
+  })
+  it('pre-update game gets no log', () => {
+    const old = mk()
+    delete (old as unknown as { log?: unknown }).log
+    delete (old as unknown as { round?: unknown }).round
+    const { s } = run(old, k('Alice'), pen('Bob'), { type: 'nextRound' }, pen('Bob'))
+    expect(s.log).toBeUndefined()
+    expect('events' in toUpload(s, 'x', 1)).toBe(false)
+  })
+})
+
+describe('event log clock', () => {
+  it('clock moved back before the game start gives ms 0, never negative', () => {
+    const s = apply(mk(), { type: 'klop', name: 'Alice' }, T0 - 5000).state
+    expect(s.log).toEqual([{ r: 1, t: 'klop', s: 0, ms: 0 }])
+  })
+})

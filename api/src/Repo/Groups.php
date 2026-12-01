@@ -222,13 +222,15 @@ final class Groups
             // A failed statement is undone on its own, so an outer transaction stays usable.
             $ins = $pdo->prepare(
                 'INSERT INTO games (id, group_id, recorded_by, started_at, received_at, duration_ms,
-                                    max_penalty_points, ended_early)
-                 VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?, ?)'
+                                    max_penalty_points, ended_early, events)
+                 VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?, ?, ?, ?)'
             );
             try {
                 $ins->execute([
                     $game['id'], $groupId, $recordedBy, $game['started_at'], $game['duration_ms'],
                     $game['max_penalty_points'], $game['ended_early'] ? 1 : 0,
+                    // Older pending sync payloads have no events key.
+                    ($game['events'] ?? null) === null ? null : json_encode($game['events'], JSON_THROW_ON_ERROR),
                 ]);
             } catch (PDOException $e) {
                 if ((int)($e->errorInfo[1] ?? 0) !== 1062) {

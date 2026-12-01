@@ -43,6 +43,7 @@ Let op: een wachtwoord resetten (PATCH op de gebruiker) logt bestaande apparaten
    - Voer `api/migrations/005_fold_count.sql` eenmalig uit vóór het uploaden van deze versie (het aantal keer gepast per speler).
    - Voer `api/migrations/006_seasons.sql` eenmalig uit vóór het uploaden van deze versie (seizoenen per groep).
    - Voer `api/migrations/007_klop_count.sql` eenmalig uit vóór het uploaden van deze versie (het aantal keer geklopt per speler).
+   - Voer `api/migrations/008_game_events.sql` eenmalig uit vóór het uploaden van deze versie (spelverloop per spel).
 3. Upload daarna de gewijzigde bestanden uit `upload/` (PWA) en `upload/api/` (API) naar de server, in de volgorde hierboven: `sw.js` en `index.html` als laatste. Sla `api/install.php` over (die heb je na de eerste installatie verwijderd en hoort er niet meer te staan). Overschrijf `api/config.php` niet; dat bestand zit niet in `upload/` en staat al op de server.
 
 ## Lokaal ontwikkelen

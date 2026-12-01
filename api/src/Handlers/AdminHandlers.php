@@ -465,6 +465,7 @@ final class AdminHandlers
         }
         foreach ($games as &$g) {
             $g['players'] = $gp[$g['id']] ?? [];
+            $g['events'] = $g['events'] === null ? null : json_decode((string)$g['events'], true);
         }
         unset($g);
 

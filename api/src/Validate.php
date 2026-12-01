@@ -4,6 +4,54 @@ declare(strict_types=1);
 /** Input validation shared by POST /games and sync requests. */
 final class Validate
 {
+    private const EVENT_TYPES = ['klop', 'penalty', 'fold', 'boer'];
+    private const MAX_EVENTS = 5000;
+
+    /**
+     * Normalises a game's event log. A bad log never rejects the game: it is dropped (null) and logged.
+     *
+     * @return ?array<int,array{r:int,t:string,s:int,ms:int,p?:int}>
+     */
+    private static function events(mixed $raw, int $playerCount, string $gameId): ?array
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $drop = static function (string $reason) use ($gameId): null {
+            error_log("toepen: dropped invalid event log for game $gameId: $reason");
+            return null;
+        };
+        if (!is_array($raw) || !array_is_list($raw)) {
+            return $drop('not a list');
+        }
+        if (count($raw) > self::MAX_EVENTS) {
+            return $drop('more than ' . self::MAX_EVENTS . ' entries');
+        }
+        $out = [];
+        foreach ($raw as $i => $e) {
+            if (!is_array($e)) {
+                return $drop("entry $i is not an object");
+            }
+            $r = $e['r'] ?? null;
+            $t = $e['t'] ?? null;
+            $s = $e['s'] ?? null;
+            $ms = $e['ms'] ?? null;
+            if (!is_int($r) || $r < 1 || !in_array($t, self::EVENT_TYPES, true)
+                || !is_int($s) || $s < 0 || $s >= $playerCount || !is_int($ms) || $ms < 0) {
+                return $drop("entry $i is invalid");
+            }
+            $entry = ['r' => $r, 't' => $t, 's' => $s, 'ms' => $ms];
+            if (array_key_exists('p', $e)) {
+                if (!is_int($e['p']) || $e['p'] < 0) {
+                    return $drop("entry $i has an invalid p");
+                }
+                $entry['p'] = $e['p'];
+            }
+            $out[] = $entry;
+        }
+        return $out;
+    }
+
     private static function fail(string $reason): never
     {
         throw new ApiError(422, 'validation_failed', 'Ongeldig spel: ' . $reason . '.');
@@ -13,7 +61,8 @@ final class Validate
      * Validates and normalises a GameUpload.
      *
      * @return array{id:string, group_id:?int, started_at:string, duration_ms:int, max_penalty_points:int,
-     *               ended_early:bool, winner:?string, players:array<int,array{name:string,final_score:int,boer_count:int,is_anita:bool,fold_count:int,klop_count:int}>}
+     *               ended_early:bool, winner:?string, players:array<int,array{name:string,final_score:int,boer_count:int,is_anita:bool,fold_count:int,klop_count:int}>,
+     *               events:?array<int,array{r:int,t:string,s:int,ms:int,p?:int}>}
      *         started_at is returned as a UTC "Y-m-d H:i:s" string, ready for the database.
      */
     public static function gameUpload(array $g, bool $requireGroupId = true): array
@@ -106,6 +155,8 @@ final class Validate
             $players[] = ['name' => $name, 'final_score' => $score, 'boer_count' => $boer, 'is_anita' => $anita, 'fold_count' => $fold, 'klop_count' => $klop];
         }
 
+        $events = self::events($g['events'] ?? null, $count, $id);
+
         $winner = $g['winner'] ?? null;
         if ($winner !== null) {
             if (!is_string($winner)) {
@@ -135,6 +186,7 @@ final class Validate
             'ended_early' => $endedEarly,
             'winner' => $winner,
             'players' => $players,
+            'events' => $events,
         ];
     }
 

@@ -45,7 +45,19 @@ export interface Group {
   seasons: ApiSeason[]
 }
 /** Game without recorded_by; group_id omitted inside sync requests. */
-export type GameUpload = Omit<Game, 'recorded_by' | 'group_id'> & { group_id?: number }
+/** One action in a game's event log (stored on the server only, never sent back to phones). */
+export interface LogEntry {
+  /** 1-based round. */
+  r: number
+  t: 'klop' | 'penalty' | 'fold' | 'boer'
+  /** Seat: index into the game's players. */
+  s: number
+  /** Milliseconds since the game started. */
+  ms: number
+  /** Penalty and fold only: the actual score change. */
+  p?: number
+}
+export type GameUpload = Omit<Game, 'recorded_by' | 'group_id'> & { group_id?: number; events?: LogEntry[] }
 export interface SyncRequest {
   id: number
   group_name: string
