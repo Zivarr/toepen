@@ -12,8 +12,9 @@ test('login, play a game to the end, see it on the leaderboard', async ({ page }
   await page.getByRole('link', { name: 'Naar groep' }).click()
   await page.getByRole('link', { name: 'Ranglijst' }).click()
   const row = page.getByRole('row', { name: /Kees/ })
-  await expect(row.getByRole('cell').nth(1)).toHaveText('1')
+  // Columns: rank, Naam, Gew., Gesp., chosen stat.
   await expect(row.getByRole('cell').nth(2)).toHaveText('1')
+  await expect(row.getByRole('cell').nth(3)).toHaveText('1')
 })
 
 test('resume after reload', async ({ page }) => {
