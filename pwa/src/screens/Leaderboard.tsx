@@ -182,6 +182,11 @@ export function Leaderboard({ groupKey }: { groupKey: string }) {
           <span data-testid="time-total">{formatDuration(t.totalMs)}</span>
         </div>
       </div>
+      {key.startsWith('server:') && (
+        <p>
+          <a href={`#/g/${key}/speelstijlen`}>Speelstijlen ›</a>
+        </p>
+      )}
     </main>
   )
 }
