@@ -31,7 +31,7 @@ final class PlaystylesTest extends TestCase
             ['Eva', 6, 1, 2, 47, 11, 0.234, 8, 11, 0.727, 1, 2, 20, 44, 0.455, 1.5, 2, ['Allrounder']],
             ['Floor', 6, 1, 1, 48, 8, 0.167, 7, 8, 0.875, 0, 1, 23, 46, 0.5, 1.58, 2, ['Scherpschutter']],
             ['Gijs', 4, 2, 0, 30, 12, 0.4, 8, 12, 0.667, 1, 3, 11, 28, 0.393, 1.41, 0, ['Aanvaller']],
-            ['Bram', 4, 1, 0, 30, 7, 0.233, 4, 7, 0.571, 0, 1, 14, 29, 0.483, 1.64, 2, ['Allrounder']],
+            ['Bram', 4, 1, 0, 31, 7, 0.226, 4, 7, 0.571, 0, 1, 14, 29, 0.483, 1.64, 2, ['Allrounder']],
             ['Cas', 4, 0, 2, 31, 9, 0.29, 4, 9, 0.444, 6, 1, 17, 30, 0.567, 1.5, 0, ['Wanhoopsklopper']],
             ['Anna', 2, 1, 0, 19, 3, 0.158, 3, 3, 1.0, 0, 0, 14, 18, 0.778, 1.25, 0, ['Scherpschutter', 'Voorzichtig']],
             ['Daan', 2, 0, 1, 14, 3, 0.214, 0, 3, 0.0, 1, 0, 8, 13, 0.615, 1.43, 0, ['Gokker']],
@@ -70,6 +70,46 @@ final class PlaystylesTest extends TestCase
         $this->assertNull($a['fold_rate']);
         $this->assertSame(1.0, $a['avg_penalty']);
         $this->assertSame([], $a['styles']);
+    }
+
+    public function test_boer_lowers_the_replayed_score(): void
+    {
+        // A: 9 points, boer (8), folds a 2-point round (9), so A is still in for round 3.
+        $rows = Playstyles::compute([[
+            'max_penalty_points' => 10,
+            'winner' => 'B',
+            'players' => [['name' => 'A', 'is_anita' => false], ['name' => 'B', 'is_anita' => false]],
+            'events' => [
+                ['r' => 1, 't' => 'penalty', 's' => 0, 'ms' => 1, 'p' => 9],
+                ['r' => 2, 't' => 'boer', 's' => 0, 'ms' => 2],
+                ['r' => 2, 't' => 'klop', 's' => 1, 'ms' => 3],
+                ['r' => 2, 't' => 'fold', 's' => 0, 'ms' => 4, 'p' => 1],
+                ['r' => 3, 't' => 'klop', 's' => 1, 'ms' => 5],
+                ['r' => 3, 't' => 'fold', 's' => 0, 'ms' => 6, 'p' => 1],
+            ],
+        ]]);
+        $a = $rows[array_search('A', array_column($rows, 'name'), true)];
+        // Without the boer drop A would be at 10 after round 2 and out for round 3.
+        $this->assertSame(3, $a['rounds']);
+        $this->assertSame(2, $a['rounds_with_klop']);
+        $this->assertSame(2, $a['folded_on_klop']);
+    }
+
+    public function test_boer_never_goes_below_zero(): void
+    {
+        $rows = Playstyles::compute([[
+            'max_penalty_points' => 2,
+            'winner' => 'B',
+            'players' => [['name' => 'A', 'is_anita' => false], ['name' => 'B', 'is_anita' => false]],
+            'events' => [
+                ['r' => 1, 't' => 'boer', 's' => 0, 'ms' => 1],
+                ['r' => 2, 't' => 'penalty', 's' => 0, 'ms' => 2, 'p' => 2],
+                ['r' => 3, 't' => 'penalty', 's' => 1, 'ms' => 3, 'p' => 1],
+            ],
+        ]]);
+        $a = $rows[array_search('A', array_column($rows, 'name'), true)];
+        // 0 → boer stays 0 → +2 = 2 = max: out before round 3.
+        $this->assertSame(2, $a['rounds']);
     }
 
     public function test_unknown_event_type_and_bad_seat_are_skipped(): void

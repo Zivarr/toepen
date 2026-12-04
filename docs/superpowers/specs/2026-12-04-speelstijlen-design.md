@@ -57,7 +57,7 @@ For the nudge: **in-app notice (chosen)** over real push notifications (see Non-
   }
   ```
   `new_games` counts included games started at or after `cutoff − 7 days`; the notice needs it to be > 0. Ratios are `null` when their denominator is 0. `styles` is an empty list when the player has played fewer than 10 rounds ("Te weinig data" in the UI); otherwise a non-empty list (falls back to `["Allrounder"]`).
-- **Computation**, per game, replaying events with a running score per seat (starting at 0; `p` adds to the score on penalty and fold):
+- **Computation**, per game, replaying events with a running score per seat (starting at 0; `p` adds to the score on penalty and fold; a boer takes 1 off, never below 0, as in `engine.ts`):
   - A player is *alive* in a round when their score is below `max_penalty_points` at the round's start; alive players get +1 `rounds`.
   - `klops`: klop events. `klops_near_out`: klops while score ≥ max − 2. `reklops`: a klop directly after another player's klop in the same round.
   - `klop_rounds` / `klop_succeeded`: rounds where the player klopte at least once; succeeded if they neither folded nor took a penalty that round.
