@@ -19,6 +19,7 @@ final class App
             ['POST', '/password-links/redeem', [AuthHandlers::class, 'redeemLink'], 'none'],
             ['GET', '/groups', [GroupHandlers::class, 'list'], 'user'],
             ['PATCH', '/groups/{id}', [GroupHandlers::class, 'patch'], 'user'],
+            ['GET', '/groups/{id}/playstyles', [GroupHandlers::class, 'playstyles'], 'user'],
             ['POST', '/players', [GroupHandlers::class, 'addPlayer'], 'user'],
             ['POST', '/games', [GameHandlers::class, 'upload'], 'user'],
             ['DELETE', '/games/{id}', [GameHandlers::class, 'delete'], 'user'],

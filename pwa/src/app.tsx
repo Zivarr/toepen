@@ -14,6 +14,7 @@ import { PlayerSetup } from './screens/PlayerSetup'
 import { Game } from './screens/Game'
 import { Results } from './screens/Results'
 import { PastSeasons } from './screens/PastSeasons'
+import { Playstyles } from './screens/Playstyles'
 import { Leaderboard } from './screens/Leaderboard'
 import { Settings } from './screens/Settings'
 import { Users } from './screens/admin/Users'
@@ -29,6 +30,7 @@ const TITLES: Record<string, string> = {
   results: 'Resultaten',
   leaderboard: 'Ranglijst',
   seasons: 'Vorige seizoenen',
+  playstyles: 'Speelstijlen',
   settings: 'Instellingen',
   adminUsers: 'Gebruikers',
   adminGroups: 'Groepen beheren',
@@ -122,6 +124,7 @@ export function App() {
   else if (route.name === 'results') screen = <Results groupKey={route.params.key} />
   else if (route.name === 'leaderboard') screen = <Leaderboard groupKey={route.params.key} />
   else if (route.name === 'seasons') screen = <PastSeasons groupKey={route.params.key} />
+  else if (route.name === 'playstyles') screen = <Playstyles groupKey={route.params.key} />
   else if (route.name === 'settings') screen = <Settings />
   else if (route.name === 'adminUsers') screen = <Users />
   else if (route.name === 'adminGroups') screen = <AdminGroups />

@@ -68,4 +68,34 @@ foreach (['Ravi', 'Kees', 'Sanne'] as $p) {
     $pdo->prepare('INSERT INTO players (group_id, name) VALUES (?, ?)')->execute([$group, $p]);
 }
 
+// Optional: the anonymised playstyle fixture, dated in the week before the last Friday 14:00 cut-off.
+if (getenv('TOEPEN_E2E_PLAYSTYLES') === '1') {
+    require_once __DIR__ . '/../src/Playstyles.php';
+    $cutoff = Playstyles::cutoff(new DateTimeImmutable('now', new DateTimeZone('UTC')));
+    $games = json_decode((string)file_get_contents(__DIR__ . '/fixtures/playstyles_games.json'), true);
+    $pid = function (string $name) use ($pdo, $group): int {
+        $st = $pdo->prepare('SELECT id FROM players WHERE group_id = ? AND name = ?');
+        $st->execute([$group, $name]);
+        $id = $st->fetchColumn();
+        if ($id) {
+            return (int)$id;
+        }
+        $pdo->prepare('INSERT INTO players (group_id, name) VALUES (?, ?)')->execute([$group, $name]);
+        return (int)$pdo->lastInsertId();
+    };
+    foreach ($games as $i => $g) {
+        $started = $cutoff->modify('-' . (6 - $i) . ' days')->modify('-2 hours')->format('Y-m-d H:i:s');
+        $pdo->prepare(
+            'INSERT INTO games (id, group_id, recorded_by, started_at, duration_ms, max_penalty_points, ended_early, winner_player_id, events)
+             VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+        )->execute([$g['id'], $group, $tim, $started, $g['duration_ms'], $g['max_penalty_points'], $pid($g['winner']), json_encode($g['events'])]);
+        foreach ($g['players'] as $seat => $p) {
+            $pdo->prepare(
+                'INSERT INTO game_players (game_id, player_id, seat, final_score, boer_count, is_anita, fold_count, klop_count)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([$g['id'], $pid($p['name']), $seat, $p['final_score'], $p['boer_count'], (int)$p['is_anita'], $p['fold_count'], $p['klop_count']]);
+        }
+    }
+}
+
 echo "e2e seed done\n";

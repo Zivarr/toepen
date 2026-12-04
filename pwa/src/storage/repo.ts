@@ -2,6 +2,7 @@ import { db } from './db'
 import { toUpload, type GameState } from '../game/engine'
 import { normalise, titleCase } from '../players/match'
 import type { CachedGroup, DeviceSettings, GroupKey, StoredGame, User } from '../types'
+import type { PlaystylesResponse } from '../stats/playstyles'
 
 /** `id` is the game's upload id, fixed at game start so re-saving a finished game is idempotent. */
 export type CurrentGame = { groupKey: GroupKey; state: GameState; id?: string }
@@ -146,6 +147,29 @@ export const setUser = (u: User): Promise<void> => kvSet('user', u)
 /** Logs out: drops token, user and etag; keeps groups, games and outbox. */
 export async function clearAuth(): Promise<void> {
   await db.kv.bulkDelete(['token', 'user', 'etag'])
+  // Group data of the previous account must not survive on a shared phone.
+  await db.kv.where('key').startsWith('playstyles').delete()
+}
+
+export async function getCachedPlaystyles(key: GroupKey): Promise<PlaystylesResponse | undefined> {
+  return kvGet<PlaystylesResponse>(`playstyles:${key}`)
+}
+
+export async function cachePlaystyles(key: GroupKey, r: PlaystylesResponse): Promise<void> {
+  await kvSet(`playstyles:${key}`, r)
+}
+
+/** The cut-off of the last snapshot the player opened, for the "new playstyles" notice. */
+export async function getPlaystylesSeen(key: GroupKey): Promise<string | undefined> {
+  return kvGet<string>(`playstylesSeen:${key}`)
+}
+
+export async function setPlaystylesSeen(key: GroupKey, cutoff: string): Promise<void> {
+  await kvSet(`playstylesSeen:${key}`, cutoff)
+}
+
+export async function forgetPlaystyles(key: GroupKey): Promise<void> {
+  await db.kv.bulkDelete([`playstyles:${key}`, `playstylesSeen:${key}`])
 }
 
 export async function setLocalMaxPenalty(key: GroupKey, maxPenaltyPoints: number): Promise<void> {

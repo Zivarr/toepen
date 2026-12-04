@@ -7,6 +7,7 @@ require_once __DIR__ . '/Install.php';
 require_once __DIR__ . '/PasswordLinks.php';
 require_once __DIR__ . '/Names.php';
 require_once __DIR__ . '/Validate.php';
+require_once __DIR__ . '/Playstyles.php';
 require_once __DIR__ . '/Repo/Groups.php';
 require_once __DIR__ . '/Repo/Seasons.php';
 require_once __DIR__ . '/Handlers/AuthHandlers.php';

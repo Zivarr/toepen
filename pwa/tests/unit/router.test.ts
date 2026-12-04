@@ -22,6 +22,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#/g/local:abc/results').name).toBe('results')
     expect(parseRoute('#/g/local:abc/stats').name).toBe('leaderboard')
     expect(parseRoute('#/g/abc/seasons')).toEqual({ name: 'seasons', params: { key: 'abc' } })
+    expect(parseRoute('#/g/server:5/speelstijlen')).toEqual({ name: 'playstyles', params: { key: 'server:5' } })
     expect(parseRoute('#/settings').name).toBe('settings')
     expect(parseRoute('#/admin/users').name).toBe('adminUsers')
     expect(parseRoute('#/admin/groups').name).toBe('adminGroups')

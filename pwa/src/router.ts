@@ -33,6 +33,7 @@ export function parseRoute(hash: string): Route {
     if (n === 3 && c === 'results') return { name: 'results', params: { key: b } }
     if (n === 3 && c === 'seasons') return { name: 'seasons', params: { key: b } }
     if (n === 3 && c === 'stats') return { name: 'leaderboard', params: { key: b } }
+    if (n === 3 && c === 'speelstijlen') return { name: 'playstyles', params: { key: b } }
   }
   if (a === 'admin') {
     if (n === 2 && b === 'users') return { name: 'adminUsers', params: {} }

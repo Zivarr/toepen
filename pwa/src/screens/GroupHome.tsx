@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
-import { getGames, getGroup, setLocalMaxPenalty } from '../storage/repo'
+import { getGames, getGroup, getPlaystylesSeen, setLocalMaxPenalty } from '../storage/repo'
+import { loadPlaystyles } from '../sync/playstyles'
 import { db } from '../storage/db'
 import { patchGroup } from '../api/endpoints'
+import { shouldShowNotice } from '../stats/playstyles'
 import { ApiError, NetworkError } from '../api/client'
 import type { CachedGroup, GroupKey, StoredGame } from '../types'
 import { gamesIn, groupPageView, pastSeasons, seasonsOf, seasonStartMs } from '../stats/seasons'
@@ -27,6 +29,23 @@ export function GroupHome({ groupKey }: { groupKey: string }) {
     window.addEventListener('toepen:sync', load)
     return () => window.removeEventListener('toepen:sync', load)
   }, [key])
+
+  // Best effort: offline or any error just means no notice.
+  const [notice, setNotice] = useState(false)
+  const serverId = group?.kind === 'server' ? group.serverId : undefined
+  useEffect(() => {
+    setNotice(false)
+    if (serverId === undefined) return
+    let alive = true
+    void (async () => {
+      const r = await loadPlaystyles(key, serverId, false)
+      const show = r.kind === 'fresh' && shouldShowNotice(r.data, await getPlaystylesSeen(key))
+      if (alive) setNotice(show)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [key, serverId])
 
   if (group === undefined) return <main class="screen" />
   if (group === null)
@@ -79,6 +98,11 @@ export function GroupHome({ groupKey }: { groupKey: string }) {
         </a>
       </p>
       <h1>{group.name}</h1>
+      {notice && (
+        <a class="notice-banner" href={`#/g/${key}/speelstijlen`}>
+          Nieuwe speelstijlen van deze week →
+        </a>
+      )}
       {view.kind === 'justEnded' ? (
         <>
           <SeasonTitles

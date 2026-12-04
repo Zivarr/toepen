@@ -146,3 +146,30 @@ input { font: inherit; padding: 12px; border-radius: 8px; border: 1px solid var(
 .cf { position: absolute; top: -12px; width: 6px; height: 9px; border-radius: 2px; z-index: 0; animation: cf-fall linear 1 both; }
 @keyframes cf-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(170px) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cf { display: none; } }
+
+/* Speelstijlen */
+.ps-lead { font-size: 1.1rem; line-height: 1.4; }
+.ps-map { padding: 10px; overflow: hidden; }
+.ps-map svg { display: block; max-width: 100%; }
+.ps-grid { stroke: rgba(255, 255, 255, 0.12); }
+.ps-avg { stroke: rgba(255, 255, 255, 0.5); stroke-dasharray: 4 4; }
+.ps-tick { fill: rgba(255, 255, 255, 0.75); font-size: 12px; }
+.ps-corner { fill: rgba(255, 255, 255, 0.55); font-size: 12px; font-style: italic; }
+.ps-dot { fill: #ffb300; stroke: var(--primary-dark); stroke-width: 1.5; }
+.ps-label { fill: #fff; font-size: 12px; }
+.ps-axis-y { font-size: 0.8rem; margin: 6px 0 0; }
+.ps-card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; }
+.ps-name { display: block; font-size: 1.1rem; font-weight: 700; }
+.ps-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.ps-stats, .ps-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.ps-extra { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--accent); }
+.ps-stat { display: flex; flex-direction: column; }
+.ps-stat-label { font-size: 0.8rem; opacity: 0.75; }
+.ps-stat-value { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.ps-stat.small .ps-stat-value { font-size: 1rem; }
+.ps-help summary { cursor: pointer; font-weight: 700; }
+.ps-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+.ps-help dt { font-weight: 600; }
+.ps-help dd { margin: 0; opacity: 0.85; }
+@media (max-width: 420px) { .ps-help dl { grid-template-columns: 1fr; } .ps-help dd { margin-bottom: 6px; } }
+.notice-banner { display: block; padding: 10px 14px; margin: 0 0 12px; border-radius: 10px; background: #ffb300; color: #222; font-weight: 700; text-decoration: none; }
