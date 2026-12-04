@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
-import { fetchPlaystyles } from '../api/endpoints'
-import { cachePlaystyles, getCachedPlaystyles, getGroup, setPlaystylesSeen } from '../storage/repo'
+import { getCachedPlaystyles, getGroup } from '../storage/repo'
+import { loadPlaystyles } from '../sync/playstyles'
 import { formatPct, formatRatio, joinNames, topNames, type PlayerStyle, type PlaystylesResponse } from '../stats/playstyles'
 import { formatDay } from '../util/format'
 import { PlaystyleMap } from '../components/PlaystyleMap'
@@ -11,6 +11,7 @@ export function Playstyles({ groupKey }: { groupKey: string }) {
   const [group, setGroup] = useState<CachedGroup | null | undefined>(undefined)
   const [data, setData] = useState<PlaystylesResponse | null>(null)
   const [failed, setFailed] = useState(false)
+  const [gone, setGone] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
 
   useEffect(() => {
@@ -22,14 +23,13 @@ export function Playstyles({ groupKey }: { groupKey: string }) {
       if (!g || g.kind !== 'server' || g.serverId === undefined) return
       const cached = await getCachedPlaystyles(key)
       if (alive && cached) setData(cached)
-      try {
-        const fresh = await fetchPlaystyles(g.serverId)
-        await cachePlaystyles(key, fresh)
-        await setPlaystylesSeen(key, fresh.cutoff)
-        if (alive) setData(fresh)
-      } catch {
-        if (alive && !cached) setFailed(true)
-      }
+      const r = await loadPlaystyles(key, g.serverId, true)
+      if (!alive) return
+      if (r.kind === 'fresh' || r.kind === 'cached') setData(r.data)
+      else if (r.kind === 'gone') {
+        setData(null)
+        setGone(true)
+      } else if (!cached) setFailed(true)
     })()
     return () => {
       alive = false
@@ -37,7 +37,7 @@ export function Playstyles({ groupKey }: { groupKey: string }) {
   }, [key])
 
   if (group === undefined) return <main class="screen" />
-  if (group === null || group.kind !== 'server')
+  if (group === null || group.kind !== 'server' || gone)
     return (
       <main class="screen">
         <p>Groep niet gevonden.</p>

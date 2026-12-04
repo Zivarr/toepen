@@ -168,6 +168,10 @@ export async function setPlaystylesSeen(key: GroupKey, cutoff: string): Promise<
   await kvSet(`playstylesSeen:${key}`, cutoff)
 }
 
+export async function forgetPlaystyles(key: GroupKey): Promise<void> {
+  await db.kv.bulkDelete([`playstyles:${key}`, `playstylesSeen:${key}`])
+}
+
 export async function setLocalMaxPenalty(key: GroupKey, maxPenaltyPoints: number): Promise<void> {
   await db.groups.update(key, { maxPenaltyPoints })
 }
