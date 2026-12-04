@@ -4,7 +4,9 @@ import { db } from '../../src/storage/db'
 import {
   addPendingPlayer, addPlayerName, clearAuth, createLocalGroup, deleteLocalGame, deleteLocalGroup, getCurrentGame, getGames,
   getGroup, getGroups, getSettings, getToken, getUser, saveFinishedGame, setCurrentGame, setToken, setUser,
+  cachePlaystyles, getCachedPlaystyles, getPlaystylesSeen, setPlaystylesSeen,
 } from '../../src/storage/repo'
+import type { PlaystylesResponse } from '../../src/stats/playstyles'
 import { apply, newGame } from '../../src/game/engine'
 import type { CachedGroup, User } from '../../src/types'
 
@@ -164,5 +166,34 @@ describe('repo', () => {
     await db.groups.add(serverGroup)
     await expect(deleteLocalGroup('server:5')).rejects.toThrow()
     expect(await getGroup('server:5')).toBeDefined()
+  })
+})
+
+describe('playstyles cache', () => {
+  const resp: PlaystylesResponse = {
+    cutoff: '2026-12-04T13:00:00Z', games: 1, new_games: 1, first_game_at: null, last_game_at: null, players: [],
+  }
+
+  it('round-trips the cached response per group', async () => {
+    expect(await getCachedPlaystyles('server:5')).toBeUndefined()
+    await cachePlaystyles('server:5', resp)
+    expect(await getCachedPlaystyles('server:5')).toEqual(resp)
+    expect(await getCachedPlaystyles('server:6')).toBeUndefined()
+  })
+
+  it('round-trips the seen cut-off per group', async () => {
+    expect(await getPlaystylesSeen('server:5')).toBeUndefined()
+    await setPlaystylesSeen('server:5', '2026-12-04T13:00:00Z')
+    expect(await getPlaystylesSeen('server:5')).toBe('2026-12-04T13:00:00Z')
+  })
+
+  it('is wiped on logout, other kv rows stay', async () => {
+    await cachePlaystyles('server:5', resp)
+    await setPlaystylesSeen('server:5', resp.cutoff)
+    await db.kv.put({ key: 'currentGame', value: { x: 1 } })
+    await clearAuth()
+    expect(await getCachedPlaystyles('server:5')).toBeUndefined()
+    expect(await getPlaystylesSeen('server:5')).toBeUndefined()
+    expect(await db.kv.get('currentGame')).toBeDefined()
   })
 })

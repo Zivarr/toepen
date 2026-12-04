@@ -1,5 +1,6 @@
 import { request } from './client'
 import type { ApiSeason, Game, GameUpload, Group, Player, SyncRequest, User } from '../types'
+import type { PlaystylesResponse } from '../stats/playstyles'
 
 export function deviceName(ua: string = navigator.userAgent): string {
   if (/iPhone|iPad|iPod/.test(ua)) return 'iPhone'
@@ -71,6 +72,11 @@ export async function fetchGroups(
 export async function patchGroup(groupId: number, maxPenaltyPoints: number): Promise<Group> {
   const r = await request<{ group: Group }>('PATCH', `/groups/${groupId}`, { max_penalty_points: maxPenaltyPoints })
   return r.data!.group
+}
+
+/** Weekly playstyle snapshot of a server group (members and admins only). */
+export async function fetchPlaystyles(groupId: number): Promise<PlaystylesResponse> {
+  return (await request<PlaystylesResponse>('GET', `/groups/${groupId}/playstyles`)).data!
 }
 
 export async function addPlayer(groupId: number, name: string): Promise<Player> {
