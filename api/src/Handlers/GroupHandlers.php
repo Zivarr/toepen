@@ -53,6 +53,13 @@ final class GroupHandlers
         return new Response(200, ['group' => Groups::toApi($ctx->pdo, $id)]);
     }
 
+    public static function playstyles(Request $req, Ctx $ctx, array $params): Response
+    {
+        $id = (int)$params['id'];
+        Groups::requireMember($ctx, $id);
+        return new Response(200, Playstyles::forGroup($ctx->pdo, $id, new DateTimeImmutable('now', new DateTimeZone('UTC'))));
+    }
+
     public static function addPlayer(Request $req, Ctx $ctx, array $params): Response
     {
         $body = $req->json ?? [];

@@ -34,6 +34,61 @@ final class Playstyles
     }
 
     /**
+     * The weekly snapshot for one group: games with an event log started before the last Friday 14:00.
+     * @return array{cutoff:string, games:int, new_games:int, first_game_at:?string, last_game_at:?string, players:list<array>}
+     */
+    public static function forGroup(PDO $pdo, int $groupId, DateTimeImmutable $now): array
+    {
+        $cutoff = self::cutoff($now);
+        $weekAgo = $cutoff->modify('-7 days');
+        $fmt = fn(DateTimeImmutable $d) => $d->format('Y-m-d H:i:s');
+        $st = $pdo->prepare(
+            'SELECT g.id, g.started_at, g.max_penalty_points, g.events, COALESCE(wm.name, w.name) AS winner
+             FROM games g
+             LEFT JOIN players w ON w.id = g.winner_player_id
+             LEFT JOIN players wm ON wm.id = w.merged_into_player_id
+             WHERE g.group_id = ? AND g.events IS NOT NULL AND g.deleted_at IS NULL AND g.started_at < ?
+             ORDER BY g.started_at, g.id'
+        );
+        $st->execute([$groupId, $fmt($cutoff)]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+
+        $seats = $pdo->prepare(
+            'SELECT COALESCE(pm.name, p.name) AS name, gp.is_anita
+             FROM game_players gp
+             JOIN players p ON p.id = gp.player_id
+             LEFT JOIN players pm ON pm.id = p.merged_into_player_id
+             WHERE gp.game_id = ? ORDER BY gp.seat'
+        );
+        $games = [];
+        $newGames = 0;
+        foreach ($rows as $row) {
+            $seats->execute([$row['id']]);
+            $games[] = [
+                'max_penalty_points' => (int)$row['max_penalty_points'],
+                'winner' => $row['winner'],
+                'players' => array_map(
+                    fn(array $p) => ['name' => (string)$p['name'], 'is_anita' => (bool)$p['is_anita']],
+                    $seats->fetchAll(PDO::FETCH_ASSOC)
+                ),
+                'events' => json_decode((string)$row['events'], true) ?: [],
+            ];
+            if ($row['started_at'] >= $fmt($weekAgo)) {
+                $newGames++;
+            }
+        }
+        $iso = fn(?string $dt) => $dt === null ? null : str_replace(' ', 'T', $dt) . 'Z';
+        return [
+            'cutoff' => $cutoff->format('Y-m-d\TH:i:s\Z'),
+            'games' => count($games),
+            'new_games' => $newGames,
+            'first_game_at' => $iso($rows[0]['started_at'] ?? null),
+            'last_game_at' => $iso($rows === [] ? null : $rows[count($rows) - 1]['started_at']),
+            'players' => self::compute($games),
+        ];
+    }
+
+    /**
      * @param list<array{max_penalty_points:int, winner:?string, players:list<array{name:string,is_anita:bool}>, events:list<array>}> $games
      * @return list<array<string,mixed>>
      */
