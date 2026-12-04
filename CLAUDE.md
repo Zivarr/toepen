@@ -90,6 +90,15 @@ These all follow the same path: engine state → `toUpload` → `Validate.php` �
   - **Ranglijst:** a season picker, a short fixed table whose third column is chosen with stat buttons, and tap-to-unfold rows for the other stats. It must never need horizontal scrolling.
   - **Admin:** a "Seizoenen" dialog in `AdminGroups.tsx`.
 
+## Speelstijlen (event logs, migration 008)
+
+- **Endpoint:** `GET /groups/{id}/playstyles` (members and admins; 403 otherwise). `Playstyles::forGroup` replays `games.events` into per-player numbers and style tags; the raw logs never leave the server. Games without `events` are ignored.
+- **Weekly snapshot:** only games started before the most recent Friday 14:00 Europe/Amsterdam (`Playstyles::cutoff`, compared as UTC instants). `new_games` counts the week before the cut-off.
+- **Styles** need ≥ 10 rounds; thresholds are constants in `api/src/Playstyles.php`. The "Hoe lees je dit?" text in `screens/Playstyles.tsx` repeats them: change both together.
+- **PWA:** screen `#/g/<key>/speelstijlen` (server groups only). Cached per group in the Dexie `kv` table under `playstyles:<groupKey>`; the last opened cut-off under `playstylesSeen:<groupKey>`. `clearAuth` wipes both.
+- **Notice:** `GroupHome` fetches in the background and shows "Nieuwe speelstijlen van deze week →" while `shouldShowNotice` holds (games and new games, cut-off newer than the seen one). The only other entry point is "Speelstijlen ›" at the bottom of the Ranglijst.
+- **Tests:** `api/tests/fixtures/playstyles_games.json` holds six real games with anonymised names. The e2e seed loads it with `TOEPEN_E2E_PLAYSTYLES=1` (`seed({ playstyles: true })`).
+
 ## Android app (legacy, `ToepScoreTracker/`)
 
 - **Architecture:** MVVM + Repository with Room: Activities → ViewModels (StateFlow/SharedFlow) → `GameRepository` → DAOs → `AppDatabase`.

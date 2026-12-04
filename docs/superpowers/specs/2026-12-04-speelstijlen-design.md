@@ -37,13 +37,14 @@ For the nudge: **in-app notice (chosen)** over real push notifications (see Non-
 
 ### API: `GET /groups/{id}/playstyles` (auth `user`)
 
-- The caller must be a member of the group (`group_members`) or an admin; otherwise 404 (don't reveal that the group exists).
+- The caller must be a member of the group (`group_members`) or an admin; otherwise 403, as `PATCH /groups/{id}` already does (unknown group: 404).
 - **Cut-off:** the most recent Friday 14:00 Europe/Amsterdam at or before now, converted to UTC. Games count when `events IS NOT NULL AND deleted_at IS NULL AND started_at < cutoff`. `started_at` is stored in UTC, so compare instants (as with seasons).
 - **Response:**
   ```json
   {
     "cutoff": "2026-12-04T13:00:00Z",
     "games": 6,
+    "new_games": 6,
     "first_game_at": "2026-12-02T11:06:54Z",
     "last_game_at": "2026-12-04T11:34:26Z",
     "players": [
@@ -55,7 +56,7 @@ For the nudge: **in-app notice (chosen)** over real push notifications (see Non-
     ]
   }
   ```
-  Ratios are `null` when their denominator is 0. `styles` is an empty list when the player has played fewer than 10 rounds ("Te weinig data" in the UI); otherwise a non-empty list (falls back to `["Allrounder"]`).
+  `new_games` counts included games started at or after `cutoff − 7 days`; the notice needs it to be > 0. Ratios are `null` when their denominator is 0. `styles` is an empty list when the player has played fewer than 10 rounds ("Te weinig data" in the UI); otherwise a non-empty list (falls back to `["Allrounder"]`).
 - **Computation**, per game, replaying events with a running score per seat (starting at 0; `p` adds to the score on penalty and fold):
   - A player is *alive* in a round when their score is below `max_penalty_points` at the round's start; alive players get +1 `rounds`.
   - `klops`: klop events. `klops_near_out`: klops while score ≥ max − 2. `reklops`: a klop directly after another player's klop in the same round.
