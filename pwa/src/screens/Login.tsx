@@ -3,6 +3,7 @@ import { login } from '../api/endpoints'
 import { ApiError, NetworkError } from '../api/client'
 import { setToken, setUser } from '../storage/repo'
 import { runSyncCycle, startTriggers } from '../sync/triggers'
+import { useHoldUpdates } from '../util/updateHold'
 import { navigate } from '../router'
 import { Button } from '../components/Button'
 
@@ -20,6 +21,8 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useHoldUpdates(username !== '' || password !== '')
 
   async function submit(e: Event) {
     e.preventDefault()

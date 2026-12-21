@@ -7,6 +7,8 @@ export function ConfirmDialog(props: {
   message: string
   confirmLabel?: string
   danger?: boolean
+  /** The action is running: it can't be confirmed again. */
+  busy?: boolean
   children?: ComponentChildren
   onConfirm: () => void
   onCancel: () => void
@@ -19,7 +21,7 @@ export function ConfirmDialog(props: {
         <Button variant="ghost" onClick={props.onCancel}>
           Annuleren
         </Button>
-        <Button variant={props.danger ? 'danger' : 'primary'} onClick={props.onConfirm}>
+        <Button variant={props.danger ? 'danger' : 'primary'} disabled={props.busy} onClick={props.onConfirm}>
           {props.confirmLabel ?? 'OK'}
         </Button>
       </div>

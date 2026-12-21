@@ -7,6 +7,7 @@ import { shouldShowNotice } from '../stats/playstyles'
 import { ApiError, NetworkError } from '../api/client'
 import type { CachedGroup, GroupKey, StoredGame } from '../types'
 import { gamesIn, groupPageView, pastSeasons, seasonsOf, seasonStartMs } from '../stats/seasons'
+import { useHoldUpdates } from '../util/updateHold'
 import { formatDay } from '../util/format'
 import { SeasonTitles } from '../components/SeasonTitles'
 import { Button } from '../components/Button'
@@ -46,6 +47,8 @@ export function GroupHome({ groupKey }: { groupKey: string }) {
       alive = false
     }
   }, [key, serverId])
+
+  useHoldUpdates(!!group && max !== String(group.maxPenaltyPoints))
 
   if (group === undefined) return <main class="screen" />
   if (group === null)

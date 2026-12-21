@@ -12,12 +12,12 @@ vi.mock('../../src/api/endpoints', () => ({
 import * as api from '../../src/api/endpoints'
 import { ApiError, NetworkError } from '../../src/api/client'
 import { db } from '../../src/storage/db'
-import { createLocalGroup, getCurrentGame, getGames, getGroup, getGroups, setCurrentGame, setToken, setUser } from '../../src/storage/repo'
+import { createLocalGroup, getCurrentGame, getGames, getGroup, getGroups, resolveGroupKey, saveFinishedGame, setCurrentGame, setToken, setUser } from '../../src/storage/repo'
 import { flushOutbox, outboxCounts, retryFailed } from '../../src/sync/outbox'
 import { refresh } from '../../src/sync/refresh'
 import { checkSyncRequests, completeApproval, requestSync } from '../../src/sync/requests'
 import { runSyncCycle, startTriggers } from '../../src/sync/triggers'
-import { newGame } from '../../src/game/engine'
+import { apply, newGame } from '../../src/game/engine'
 import type { CachedGroup, Game, GameUpload, Group, OutboxItem, StoredGame } from '../../src/types'
 
 const m = vi.mocked(api)
@@ -335,6 +335,24 @@ describe('sync requests', () => {
     expect(cur?.groupKey).toBe('server:9')
     expect(cur?.id).toBe('g-live')
     expect(await getGroup('server:9')).toBeDefined()
+  })
+
+  it('a game finished under the old key after approval goes to the server group', async () => {
+    m.uploadGame.mockRejectedValue(new NetworkError())
+    m.fetchGroups.mockResolvedValue({ notModified: false, groups: [srvGroup({ games: [] })], etag: '"e"' })
+    const g = await createLocalGroup('Werk', 1)
+    await completeApproval(g.key, 5)
+    expect(await resolveGroupKey(g.key)).toBe('server:5')
+
+    const over = apply(newGame(['Anna', 'Bob'], 1, 0), { type: 'penalty', name: 'Anna' }, 5).state
+    await saveFinishedGame(g.key, over, { id: 1, username: 'tim', is_admin: false }, 'rematch')
+
+    expect((await getGroups()).map((x) => x.key)).toEqual(['server:5'])
+    expect(await db.outbox.get('rematch')).toMatchObject({ groupKey: 'server:5', upload: { group_id: 5 } })
+  })
+
+  it('resolveGroupKey leaves a group that never moved alone', async () => {
+    expect(await resolveGroupKey('local:x')).toBe('local:x')
   })
 
   it('rejected request stores reason and keeps local group', async () => {

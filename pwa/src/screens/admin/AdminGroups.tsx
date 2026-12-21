@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { admin, type AdminGroup, type SeasonState } from '../../api/endpoints'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -259,6 +259,8 @@ function SeasonsDialog({ group, onClose, onChanged }: { group: AdminGroup; onClo
   const [state, setState] = useState<SeasonState>({ first_season_name: group.first_season_name, seasons: group.seasons })
   const [edit, setEdit] = useState<SeasonEdit | null>(null)
   const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const running = useRef(false) // blocks a second tap before the disabled button is rendered
   const seasons = seasonsOf({ seasons: state.seasons, firstSeasonName: state.first_season_name })
   const last = seasons[seasons.length - 1]
 
@@ -268,8 +270,14 @@ function SeasonsDialog({ group, onClose, onChanged }: { group: AdminGroup; onClo
   }
 
   async function run(call: () => Promise<SeasonState>) {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
     let next: SeasonState | null = null
-    if (await attempt(async () => void (next = await call()))) {
+    const ok = await attempt(async () => void (next = await call()))
+    running.current = false
+    setBusy(false)
+    if (ok) {
       setState(next!)
       setEdit(null)
       onChanged()
@@ -284,6 +292,7 @@ function SeasonsDialog({ group, onClose, onChanged }: { group: AdminGroup; onClo
         message={`${s.label} wordt verwijderd. De spellen blijven bestaan en horen dan bij het vorige seizoen.`}
         confirmLabel="Verwijderen"
         danger
+        busy={busy}
         onCancel={() => setEdit(null)}
         onConfirm={() => void run(() => admin.deleteSeason(s.id!))}
       />
@@ -295,6 +304,7 @@ function SeasonsDialog({ group, onClose, onChanged }: { group: AdminGroup; onClo
         title="Nieuw seizoen starten"
         message={`${last.label} afsluiten en seizoen ${last.number + 1} starten?`}
         confirmLabel="Starten"
+        busy={busy}
         onCancel={() => setEdit(null)}
         onConfirm={() => void run(() => admin.startSeason(group.id, text.trim() ? { name: text.trim() } : {}))}
       >
@@ -323,7 +333,7 @@ function SeasonsDialog({ group, onClose, onChanged }: { group: AdminGroup; onClo
             Annuleren
           </Button>
           <Button
-            disabled={isDate && !text}
+            disabled={busy || (isDate && !text)}
             onClick={() =>
               void run(() =>
                 isDate

@@ -83,8 +83,11 @@ export async function addPlayer(groupId: number, name: string): Promise<Player> 
   return (await request<{ player: Player }>('POST', '/players', { group_id: groupId, name })).data!.player
 }
 
+/** Games stored before the clock guard in the engine can have a negative duration, which the server refuses. */
+const validDuration = <T extends { duration_ms: number }>(g: T): T => ({ ...g, duration_ms: Math.max(0, g.duration_ms) })
+
 export async function uploadGame(g: GameUpload): Promise<{ game: Game; duplicate: boolean }> {
-  const r = await request<{ game: Game; duplicate?: boolean }>('POST', '/games', g)
+  const r = await request<{ game: Game; duplicate?: boolean }>('POST', '/games', validDuration(g))
   return { game: r.data!.game, duplicate: r.status === 200 && r.data!.duplicate === true }
 }
 
@@ -93,7 +96,7 @@ export async function deleteGame(id: string): Promise<void> {
 }
 
 export async function createSyncRequest(groupName: string, games: GameUpload[]): Promise<SyncRequest> {
-  const stripped = games.map(({ group_id: _groupId, ...rest }) => rest)
+  const stripped = games.map(({ group_id: _groupId, ...rest }) => validDuration(rest))
   const r = await request<{ request: SyncRequest }>('POST', '/sync-requests', {
     source: 'pwa',
     group_name: groupName,

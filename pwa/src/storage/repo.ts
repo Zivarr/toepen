@@ -49,20 +49,33 @@ export async function getGames(key: GroupKey): Promise<StoredGame[]> {
   return games.sort((a, b) => (a.started_at < b.started_at ? 1 : a.started_at > b.started_at ? -1 : 0))
 }
 
+const movedKey = (key: GroupKey) => `moved:${key}`
+
+/** Remembers that an approved local group became a server group, for screens and games still using the old key. */
+export async function setGroupMoved(from: GroupKey, to: GroupKey): Promise<void> {
+  await kvSet(movedKey(from), to)
+}
+
+/** The key a group has now: the server key when it was a local group that has been approved since. */
+export async function resolveGroupKey(key: GroupKey): Promise<GroupKey> {
+  return (await kvGet<GroupKey>(movedKey(key))) ?? key
+}
+
 /**
  * Stores a finished game (and queues it for upload for server groups) and clears the current game,
  * all in one transaction. Depends only on the key, not on the group row, so a group that vanished
  * mid-game cannot lose the result. Saving the same id again returns the stored game.
  */
-export async function saveFinishedGame(key: GroupKey, state: GameState, user: User, gameId?: string): Promise<StoredGame> {
+export async function saveFinishedGame(startKey: GroupKey, state: GameState, user: User, gameId?: string): Promise<StoredGame> {
   const id = gameId ?? crypto.randomUUID()
-  const serverId = key.startsWith('server:') ? Number(key.slice('server:'.length)) : null
   return db.transaction('rw', db.games, db.outbox, db.groups, db.kv, async () => {
     const existing = await db.games.get(id)
     if (existing) {
       await db.kv.delete('currentGame')
       return existing
     }
+    const key = await resolveGroupKey(startKey)
+    const serverId = key.startsWith('server:') ? Number(key.slice('server:'.length)) : null
     const upload = toUpload(state, id, serverId ?? 0)
     const game: StoredGame = { ...upload, group_id: serverId ?? 0, recorded_by: user.username, groupKey: key }
     if (serverId === null && !(await db.groups.get(key))) {
