@@ -32,7 +32,7 @@ Let op: een wachtwoord resetten (PATCH op de gebruiker) logt bestaande apparaten
 - De gehashte bestanden in `assets/` mogen zich ophopen. Verwijder oude bestanden pas na een paar dagen, want apparaten met een oudere versie hebben ze mogelijk nog nodig.
 - Installeren op iPhone: open de site in Safari, tik op *Deel* en kies *Zet op beginscherm*.
 - Installeren op Android (Chrome): open het menu en kies *App installeren* (of *Toevoegen aan startscherm*).
-- Een nieuwe versie verschijnt als de melding "Nieuwe versie beschikbaar – vernieuwen" in de app; de gebruiker tikt erop om bij te werken. Tijdens een spel wordt de melding niet getoond.
+- Een nieuwe versie installeert zichzelf; er is geen melding of knop. De app zoekt ernaar bij het openen en bij terugkeer naar de app, en herlaadt dan de pagina. Tijdens een spel, op een net geopend speloverzicht, bij niet-opgeslagen invoer en bij een open venster wacht de update tot dat klaar is. Welke versie een telefoon draait, staat onderaan bij *Instellingen*.
 
 ## Updaten
 
