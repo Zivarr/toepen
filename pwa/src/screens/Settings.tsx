@@ -6,6 +6,7 @@ import { ApiError, NetworkError } from '../api/client'
 import { toast } from '../components/Toast'
 import { notifySync, requeueFailed } from '../sync/outbox'
 import { runSyncCycle } from '../sync/triggers'
+import { useHoldUpdates } from '../util/updateHold'
 import { navigate } from '../router'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -199,6 +200,8 @@ function ChangePassword() {
   const [repeat, setRepeat] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useHoldUpdates(current !== '' || next !== '' || repeat !== '')
 
   async function submit(e: Event) {
     e.preventDefault()

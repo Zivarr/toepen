@@ -5,6 +5,7 @@ import { ApiError, NetworkError } from '../api/client'
 import { newGame } from '../game/engine'
 import { playerOrder } from '../stats/stats'
 import { findMatch, titleCase } from '../players/match'
+import { useHoldUpdates } from '../util/updateHold'
 import { navigate } from '../router'
 import type { CachedGroup, GroupKey } from '../types'
 import { Button } from '../components/Button'
@@ -33,6 +34,8 @@ export function PlayerSetup({ groupKey }: { groupKey: string }) {
       }
     })
   }, [key])
+
+  useHoldUpdates(selected.length > 0 || name !== '' || (!!group && max !== String(group.maxPenaltyPoints)))
 
   if (group === undefined) return <main class="screen" />
   if (group === null)

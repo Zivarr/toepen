@@ -58,7 +58,8 @@ node scripts/make-upload.mjs   # builds upload/ (PWA files + api/), see DEPLOY.m
 - **`storage/`** uses Dexie (IndexedDB) to cache groups, players and games. `sync/` holds the outbox for offline uploads, group refresh (`GET /groups` with ETag), sync requests and triggers.
 - **`stats/stats.ts`** computes the Ranglijst on the phone from cached games. **`stats/seasons.ts`** assigns games to seasons and computes season titles.
 - **`screens/`** contains one component per screen; `router.ts` does hash-based routing. Admin screens live in `screens/admin/`.
-- **Groups** start local-only. A sync request, once the admin approves it, turns a group into a server group or merges it into one. Only accounts created by the admin can log in (invite/reset links, no self-registration).
+- **Updates** install themselves by reloading the page. `util/updateHold.ts` holds that back during a game, on a fresh summary, over unsaved input and while a `Dialog` is open. A new screen with input that must survive calls `useHoldUpdates(dirty)`.
+- **Groups** start local-only. A sync request, once the admin approves it, turns a group into a server group or merges it into one. The old local key keeps resolving to the server key (`resolveGroupKey`). Only accounts created by the admin can log in (invite/reset links, no self-registration).
 
 ## API architecture (`api/`)
 

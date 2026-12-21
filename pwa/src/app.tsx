@@ -4,6 +4,7 @@ import { navigate, PUBLIC_ROUTES, useRoute } from './router'
 import { clearAuth, getCurrentGame, getToken, getUser } from './storage/repo'
 import { setUnauthorizedHandler } from './api/client'
 import { outboxCounts } from './sync/outbox'
+import { updatesHeld, useUpdatesHeld } from './util/updateHold'
 import { startTriggers } from './sync/triggers'
 import type { User } from './types'
 import { Login } from './screens/Login'
@@ -49,10 +50,8 @@ export function badgeText(n: number): string {
 
 export function App() {
   const route = useRoute()
-  // A new service worker must never reload the page during a game (e.g. another tab tapped "vernieuwen"):
-  // postpone the reload until the user leaves the game screen.
-  const routeRef = useRef(route.name)
-  routeRef.current = route.name
+  // A new version must never reload the page during a game or over a half-filled form (see updateHold).
+  const held = useUpdatesHeld()
   const reloadPending = useRef(false)
   const {
     needRefresh: [needRefresh],
@@ -65,21 +64,31 @@ export function App() {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void registration.update().catch(() => {})
       })
+      // In the first session after installing, no service worker controls the page. A new version then takes
+      // over at once, without waiting and without the library noticing: reload when that happens.
+      registration.addEventListener('updatefound', () => {
+        const next = registration.installing
+        if (navigator.serviceWorker.controller || !registration.active || !next) return
+        next.addEventListener('statechange', () => {
+          if (next.state === 'activated') reload()
+        })
+      })
     },
-    onNeedReload() {
-      if (routeRef.current === 'game') reloadPending.current = true
-      else window.location.reload()
-    },
+    onNeedReload: reload,
   })
+  function reload() {
+    if (updatesHeld()) reloadPending.current = true
+    else window.location.reload()
+  }
   useEffect(() => {
-    if (reloadPending.current && route.name !== 'game') window.location.reload()
-  }, [route.name])
+    if (reloadPending.current && !held) window.location.reload()
+  }, [held])
   // Install a new version as soon as it is found instead of waiting for a tap on a banner:
-  // a stale app uploads games without newer fields (e.g. the Anita). Never mid-game; a
-  // version found during a game is installed as soon as the game screen is left.
+  // a stale app uploads games without newer fields (e.g. the Anita). A version
+  // found while updates are held is installed as soon as they no longer are.
   useEffect(() => {
-    if (needRefresh && route.name !== 'game') void updateServiceWorker(true)
-  }, [needRefresh, route.name])
+    if (needRefresh && !held) void updateServiceWorker(true)
+  }, [needRefresh, held])
   const [authed, setAuthed] = useState<boolean | null>(null)
   const [user, setUserState] = useState<User | null>(null)
   const [pending, setPending] = useState(0)

@@ -80,9 +80,17 @@ function currentAnita(s: GameState): string | null {
   return out.length === 0 ? null : out.length === 1 ? out[0] : ''
 }
 
+/** Nothing has happened in the game yet, so reloading the page now goes unnoticed. */
+export function isFresh(s: GameState): boolean {
+  return s.log?.length === 0 && s.round === 1
+}
+
+/** A phone clock that moved back must not give a negative duration: the server refuses the game. */
+const elapsed = (s: GameState, now: number): number => Math.max(0, now - s.startedAt)
+
 function logged(s: GameState, e: Pick<LogEntry, 't' | 'p'>, name: string, now: number): LogEntry[] | undefined {
   if (!s.log) return undefined
-  const entry: LogEntry = { r: s.round ?? 1, t: e.t, s: s.players.indexOf(name), ms: Math.max(0, now - s.startedAt) } // a clock moved back must not make the server drop the whole log
+  const entry: LogEntry = { r: s.round ?? 1, t: e.t, s: s.players.indexOf(name), ms: elapsed(s, now) }
   if (e.p !== undefined) entry.p = e.p
   return [...s.log, entry]
 }
@@ -109,7 +117,7 @@ export function apply(s: GameState, a: Action, now: number): { state: GameState;
     }
     case 'endEarly':
       return {
-        state: { ...s, isOver: true, endedEarly: true, winner: null, durationMs: now - s.startedAt },
+        state: { ...s, isOver: true, endedEarly: true, winner: null, durationMs: elapsed(s, now) },
         events: [{ type: 'gameOver', winner: null }],
       }
     case 'penalty':
@@ -150,7 +158,7 @@ export function apply(s: GameState, a: Action, now: number): { state: GameState;
       if (alive.length <= 1) {
         const winner = alive[0] ?? null
         events.push({ type: 'gameOver', winner })
-        return { state: { ...next, isOver: true, winner, durationMs: now - s.startedAt }, events }
+        return { state: { ...next, isOver: true, winner, durationMs: elapsed(s, now) }, events }
       }
       return { state: next, events }
     }

@@ -1,9 +1,13 @@
-import { useEffect } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import confetti from 'canvas-confetti'
 import type { GameState } from '../game/engine'
 import { Button } from '../components/Button'
 import { toast } from '../components/Toast'
+import { useHoldUpdates } from '../util/updateHold'
 import { formatDuration } from '../util/format'
+
+/** After this long the summary has been read: an update may then replace it. */
+const READ_MS = 10 * 60_000
 
 export function shareText(state: GameState): string {
   const lines = [
@@ -45,6 +49,19 @@ export function GameSummary(props: {
   useEffect(() => {
     if (state.winner) void confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } })
   }, [state.winner])
+
+  // Don't let an update wipe the result while people look at it, but don't block updates on a phone
+  // that is put away with the summary still open.
+  const [read, setRead] = useState(false)
+  useHoldUpdates(!read)
+  useEffect(() => {
+    const shownAt = Date.now()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - shownAt >= READ_MS) setRead(true)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   return (
     <main class="screen summary" data-route="summary">

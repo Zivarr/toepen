@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { admin, type MatchEntry } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
+import { useHoldUpdates } from '../../util/updateHold'
 import { navigate } from '../../router'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
@@ -26,6 +27,8 @@ export function RequestDetail({ id }: { id: string }) {
   const [loadingMatch, setLoadingMatch] = useState(false)
   const [busy, setBusy] = useState(false)
   const [rejecting, setRejecting] = useState(false)
+
+  useHoldUpdates(busy || mode === 'link')
 
   async function pickGroup(gid: number | null) {
     setGroupId(gid)

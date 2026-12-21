@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { newGame, apply, isEliminated, toUpload, type GameState, type Action } from '../../src/game/engine'
+import { newGame, apply, isEliminated, isFresh, toUpload, type GameState, type Action } from '../../src/game/engine'
 
 const T0 = Date.UTC(2026, 10, 18, 20, 4, 5)
 const mk = (players = ['Alice', 'Bob', 'Charlie'], max = 5) => newGame(players, max, T0)
@@ -331,5 +331,32 @@ describe('event log clock', () => {
   it('clock moved back before the game start gives ms 0, never negative', () => {
     const s = apply(mk(), { type: 'klop', name: 'Alice' }, T0 - 5000).state
     expect(s.log).toEqual([{ r: 1, t: 'klop', s: 0, ms: 0 }])
+  })
+})
+
+describe('game duration clock', () => {
+  it('clock moved back before the game start gives a duration of 0 when a player wins', () => {
+    const s = apply(newGame(['Alice', 'Bob'], 1, T0), { type: 'penalty', name: 'Alice' }, T0 - 5000).state
+    expect(s.isOver).toBe(true)
+    expect(toUpload(s, 'x', 1).duration_ms).toBe(0)
+  })
+  it('clock moved back before the game start gives a duration of 0 when ended early', () => {
+    const s = apply(mk(), { type: 'endEarly' }, T0 - 5000).state
+    expect(toUpload(s, 'x', 1).duration_ms).toBe(0)
+  })
+})
+
+describe('isFresh', () => {
+  it('is true for a new game and again after undoing the only action', () => {
+    expect(isFresh(mk())).toBe(true)
+    const { s } = run(mk(), pen('Alice'), { type: 'undo' })
+    expect(isFresh(s)).toBe(true)
+  })
+  it('is false after an action, after the first round, and for games without a log', () => {
+    expect(isFresh(run(mk(), pen('Alice')).s)).toBe(false)
+    expect(isFresh(run(mk(), { type: 'nextRound' }).s)).toBe(false)
+    const old = mk()
+    delete (old as unknown as { log?: unknown }).log
+    expect(isFresh(old)).toBe(false)
   })
 })

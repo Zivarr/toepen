@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { apply, isEliminated, newGame, type Action, type GameState } from '../game/engine'
+import { apply, isEliminated, isFresh, newGame, type Action, type GameState } from '../game/engine'
 import { tally } from '../game/tally'
-import { DEFAULT_SETTINGS, getCurrentGame, getSettings, getUser, saveFinishedGame, setCurrentGame } from '../storage/repo'
+import { DEFAULT_SETTINGS, getCurrentGame, getSettings, getUser, resolveGroupKey, saveFinishedGame, setCurrentGame } from '../storage/repo'
+import { useHoldUpdates } from '../util/updateHold'
 import { useWakeLock } from '../util/wakeLock'
 import { runSyncCycle } from '../sync/triggers'
 import { navigate } from '../router'
@@ -44,24 +45,39 @@ export function Game() {
   // Keep the screen on while a game is being played (not on the summary).
   useWakeLock(settings.keepScreenOn && !!cur && !finished)
 
+  // Never update during a game. A game without any action yet is stored already and simply reopens,
+  // so an update that arrived during the previous game is installed at the start of a Revanche.
+  useHoldUpdates(!finished && (cur === undefined || (cur !== null && !isFresh(cur.state))))
+
+  // The group can be approved while the summary is open: follow it to its new key.
+  const finishedKey = finished?.groupKey
+  useEffect(() => {
+    if (!finishedKey) return
+    const follow = () =>
+      void resolveGroupKey(finishedKey).then((k) => {
+        if (k !== finishedKey) setFinished((f) => f && { ...f, groupKey: k })
+      })
+    window.addEventListener('toepen:sync', follow)
+    return () => window.removeEventListener('toepen:sync', follow)
+  }, [finishedKey])
+
   if (finished) {
     return (
       <GameSummary
         state={finished.state}
         groupKey={finished.groupKey}
         showRematch={settings.showRematch}
-        onRematch={() => {
+        onRematch={async () => {
           const s = finished.state
           const next = {
-            groupKey: finished.groupKey,
+            groupKey: await resolveGroupKey(finished.groupKey),
             state: newGame(s.players, s.maxPenaltyPoints, Date.now()),
             id: crypto.randomUUID(),
           }
-          void setCurrentGame(next).then(() => {
-            latest.current = next
-            setFinished(null)
-            setCur(next)
-          })
+          await setCurrentGame(next)
+          latest.current = next
+          setFinished(null)
+          setCur(next)
         }}
       />
     )
@@ -95,10 +111,10 @@ export function Game() {
       // latest stays untouched until the save succeeded, so a failed save can be retried by tapping again.
       const user = await getUser()
       if (!user) throw new Error('Niet ingelogd')
-      await saveFinishedGame(base.groupKey, r.state, user, base.id) // also clears the current game
+      const saved = await saveFinishedGame(base.groupKey, r.state, user, base.id) // also clears the current game
       latest.current = null
       void runSyncCycle()
-      setFinished({ groupKey: base.groupKey, state: r.state })
+      setFinished({ groupKey: saved.groupKey, state: r.state })
       return
     }
     const next = { groupKey: base.groupKey, state: r.state, id: base.id }

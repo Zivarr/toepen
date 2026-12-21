@@ -3,6 +3,7 @@ import { linkInfo, redeemLink, type LinkInfo } from '../api/endpoints'
 import { ApiError, NetworkError } from '../api/client'
 import { clearAuth, setToken, setUser } from '../storage/repo'
 import { runSyncCycle, startTriggers } from '../sync/triggers'
+import { useHoldUpdates } from '../util/updateHold'
 import { navigate } from '../router'
 import { Button } from '../components/Button'
 
@@ -29,6 +30,8 @@ export function Welcome({ code }: { code: string }) {
     setLoadError('')
     linkInfo(code).then(setInfo, (e) => setLoadError(linkError(e)))
   }, [code])
+
+  useHoldUpdates(password !== '' || repeat !== '')
 
   async function submit(e: Event) {
     e.preventDefault()

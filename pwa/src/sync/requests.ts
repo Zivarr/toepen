@@ -1,6 +1,7 @@
 import { createSyncRequest, mySyncRequests } from '../api/endpoints'
 import { NetworkError } from '../api/client'
 import { db } from '../storage/db'
+import { setGroupMoved } from '../storage/repo'
 import { flushOutbox } from './outbox'
 import { refresh } from './refresh'
 import type { GameUpload, GroupKey } from '../types'
@@ -28,6 +29,7 @@ export async function completeApproval(localKey: GroupKey, serverId: number): Pr
     }
     const local = await db.groups.get(localKey)
     await db.groups.delete(localKey)
+    await setGroupMoved(localKey, serverKey)
     // Keep a game in progress saveable: re-key it, and keep the group visible until the next refresh.
     const cur = (await db.kv.get('currentGame'))?.value as { groupKey: GroupKey } | undefined
     if (cur && cur.groupKey === localKey) await db.kv.put({ key: 'currentGame', value: { ...cur, groupKey: serverKey } })
