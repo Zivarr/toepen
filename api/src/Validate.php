@@ -124,13 +124,14 @@ final class Validate
             }
             $seen[$key] = true;
 
-            $score = $p['final_score'] ?? null;
-            if (!is_int($score) || $score < 0 || $score > $max) {
-                self::fail('score moet tussen 0 en het maximum liggen');
-            }
             $boer = $p['boer_count'] ?? 0;
             if (!is_int($boer) || $boer < 0) {
                 self::fail('ongeldig aantal boeren');
+            }
+            // A boer takes a point off, also below 0, so the lowest possible score is minus the boer count.
+            $score = $p['final_score'] ?? null;
+            if (!is_int($score) || $score < -$boer || $score > $max) {
+                self::fail('score moet tussen min het aantal boeren en het maximum liggen');
             }
             $fold = $p['fold_count'] ?? 0;
             if (!is_int($fold) || $fold < 0) {

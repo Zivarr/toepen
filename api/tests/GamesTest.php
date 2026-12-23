@@ -56,6 +56,17 @@ final class GamesTest extends TestCase
         $this->assertSame(self::UUID, $list->body['groups'][0]['games'][0]['id']);
     }
 
+    public function test_negative_score_from_boers_is_accepted(): void
+    {
+        [$tim, $g] = $this->setup2();
+        $r = $this->call('POST', '/games', $this->upload($g, ['players' => [
+            ['name' => 'Tim', 'final_score' => 15, 'boer_count' => 0],
+            ['name' => 'Ravi', 'final_score' => -2, 'boer_count' => 2],
+        ]]), $tim['token']);
+        $this->assertSame(201, $r->status);
+        $this->assertSame(-2, $r->body['game']['players'][1]['final_score']);
+    }
+
     public function test_is_anita_round_trips(): void
     {
         [$tim, $g] = $this->setup2();
@@ -254,6 +265,7 @@ final class GamesTest extends TestCase
             'ended early with winner' => [['ended_early' => true, 'winner' => 'Ravi']],
             'score above max' => [['players' => [$p('Tim', 16), $p('Ravi')], 'winner' => null]],
             'negative score' => [['players' => [$p('Tim', -1), $p('Ravi')], 'winner' => null]],
+            'score below minus boers' => [['players' => [['name' => 'Tim', 'final_score' => -3, 'boer_count' => 2], $p('Ravi')], 'winner' => null]],
             'bad uuid' => [['id' => 'not-a-uuid']],
             'bad started_at' => [['started_at' => 'gisteren']],
             'started_at without offset' => [['started_at' => '2026-11-18T21:04:05']],

@@ -156,8 +156,8 @@ final class Playstyles
                             $folded[$n] = true;
                             break;
                         case 'boer':
-                            // As in engine.ts: a boer takes a point off, never below 0.
-                            $score[$n] = max(0, $score[$n] - 1);
+                            // As in engine.ts: a boer takes a point off, also below 0.
+                            $score[$n] -= 1;
                             $add($n, 'boers');
                             break;
                     }

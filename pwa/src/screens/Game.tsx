@@ -235,7 +235,7 @@ export function Game() {
  * so strokes, groups of five and the P all share one height and one bottom line on every device.
  */
 function Tally({ text, score }: { text: string; score: number }) {
-  if (text === '0') return <span class="tally">0</span>
+  if (score <= 0) return <span class="tally">{text}</span>
   return (
     <span class="tally" role="img" aria-label={`${score} strafpunten`}>
       {text.split(' ').map((group, g) => (

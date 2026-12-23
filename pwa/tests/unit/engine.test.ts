@@ -53,10 +53,10 @@ describe('engine', () => {
     expect(s.scores.Alice).toBe(0)
     expect(s.boer.Alice).toBe(1)
   })
-  it('boer does not go below zero but still counts', () => {
-    const { s } = run(mk(), { type: 'boer', name: 'Alice' })
-    expect(s.scores.Alice).toBe(0)
-    expect(s.boer.Alice).toBe(1)
+  it('boer can take the score below zero', () => {
+    const { s } = run(mk(), { type: 'boer', name: 'Alice' }, { type: 'boer', name: 'Alice' })
+    expect(s.scores.Alice).toBe(-2)
+    expect(s.boer.Alice).toBe(2)
   })
   it('undo restores scores and boer counts', () => {
     const { s } = run(mk(), pen('Alice'), { type: 'boer', name: 'Alice' }, { type: 'undo' })
@@ -210,7 +210,7 @@ describe('engine', () => {
     expect(u.players).toEqual([
       { name: 'Alice', final_score: 0, boer_count: 0, fold_count: 0, klop_count: 0, is_anita: false },
       { name: 'Bob', final_score: 1, boer_count: 0, fold_count: 0, klop_count: 0, is_anita: false },
-      { name: 'Charlie', final_score: 0, boer_count: 1, fold_count: 0, klop_count: 0, is_anita: false },
+      { name: 'Charlie', final_score: -1, boer_count: 1, fold_count: 0, klop_count: 0, is_anita: false },
     ])
     expect(u.ended_early).toBe(true)
     expect(u.winner).toBeNull()

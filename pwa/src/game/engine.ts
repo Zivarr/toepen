@@ -137,7 +137,7 @@ export function apply(s: GameState, a: Action, now: number): { state: GameState;
         folds[a.name] = (folds[a.name] ?? 0) + 1
       }
       else {
-        score = Math.max(0, cur - 1)
+        score = cur - 1
         boer[a.name] = (boer[a.name] ?? 0) + 1
       }
       const knockedOut = score >= max

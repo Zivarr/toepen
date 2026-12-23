@@ -53,7 +53,7 @@ node scripts/make-upload.mjs   # builds upload/ (PWA files + api/), see DEPLOY.m
 
 ## PWA architecture (`pwa/src/`)
 
-- **`game/engine.ts`** contains the game rules, ported from Android's `GameViewModel`. Round points start at 1. Klop adds 1. A penalty gives the round's points; a fold gives round points − 1. Boer means −1 score and +1 boer count. Each action pushes an undo snapshot, and the player reaching the max penalty is eliminated. The in-progress game is persisted after every action. `toUpload()` builds the API payload.
+- **`game/engine.ts`** contains the game rules, ported from Android's `GameViewModel`. Round points start at 1. Klop adds 1. A penalty gives the round's points; a fold gives round points − 1. Boer means −1 score (it can go below 0) and +1 boer count. Each action pushes an undo snapshot, and the player reaching the max penalty is eliminated. The in-progress game is persisted after every action. `toUpload()` builds the API payload.
 - **`game/tally.ts`** handles the tally-mark display. The "P" is the last mark, one point below the limit.
 - **`storage/`** uses Dexie (IndexedDB) to cache groups, players and games. `sync/` holds the outbox for offline uploads, group refresh (`GET /groups` with ETag), sync requests and triggers.
 - **`stats/stats.ts`** computes the Ranglijst on the phone from cached games. **`stats/seasons.ts`** assigns games to seasons and computes season titles.

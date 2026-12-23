@@ -95,7 +95,7 @@ final class PlaystylesTest extends TestCase
         $this->assertSame(2, $a['folded_on_klop']);
     }
 
-    public function test_boer_never_goes_below_zero(): void
+    public function test_boer_can_go_below_zero(): void
     {
         $rows = Playstyles::compute([[
             'max_penalty_points' => 2,
@@ -108,8 +108,8 @@ final class PlaystylesTest extends TestCase
             ],
         ]]);
         $a = $rows[array_search('A', array_column($rows, 'name'), true)];
-        // 0 → boer stays 0 → +2 = 2 = max: out before round 3.
-        $this->assertSame(2, $a['rounds']);
+        // 0 → boer -1 → +2 = 1 < max: still in for round 3.
+        $this->assertSame(3, $a['rounds']);
     }
 
     public function test_unknown_event_type_and_bad_seat_are_skipped(): void
